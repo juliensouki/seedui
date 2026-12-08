@@ -131,7 +131,7 @@ const ModalHeader = styled.div<StyledComponentsPrefix<Record<string, never>>>(({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: `${theme.spacing(2)}px`,
+    padding: `${theme.spacing(2)}px ${theme.spacing(2)}px 0`,
   };
 });
 
