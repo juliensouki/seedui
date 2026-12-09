@@ -86,7 +86,6 @@ const TagDiv = applyCustomStyles(
       display: 'flex',
       gap: theme.spacing(0.75),
       alignItems: 'center',
-      height: '100%',
       width: 'max-content',
       boxSizing: 'border-box',
       ...getTagColors(theme, props.color),
