@@ -1,19 +1,24 @@
 import {
+  FocusEventHandler,
   ForwardedRef,
   forwardRef,
   HTMLAttributes,
+  MouseEventHandler,
   ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
-import styled from 'styled-components';
+import { createPortal } from 'react-dom';
+import styled, { useTheme } from 'styled-components';
 
 import { Text, TextPropsAndAttributes } from '../Text';
 import { SeedContextType, Theme } from '../../types';
-import { InternalProps, StyledComponentsPrefix, StyledProps } from '../../types/internal';
+import { InternalProps, StyledComponentsPrefix } from '../../types/internal';
 import { joinClasses } from '../../utils/classes';
 import { applyCustomStyles } from '../../utils/custom-styles';
 import { getDefaultProps } from '../../utils/props';
@@ -43,7 +48,7 @@ export interface TooltipProps {
   children: ReactNode;
 }
 
-type TooltipSpanProps = StyledComponentsPrefix<Required<TooltipProps> & { tooltipWidth: number; tooltipTop?: number }>;
+type TooltipSpanProps = StyledComponentsPrefix<{ padding: number | string; visible: boolean }>;
 
 const resolvePadding = (padding: number | string): string =>
   typeof padding === 'number' ? `${padding}px` : padding;
@@ -66,63 +71,33 @@ const defaultProps: TooltipProps = {
 const computeTooltipMarginX = (theme: Theme): number => theme.spacing(2);
 const computeTooltipMarginY = (theme: Theme): number => theme.spacing(1);
 
-const TooltipSpan = styled.span<TooltipSpanProps>((props) => {
-  const theme = props.theme;
-  const isLight = theme.mode === 'light';
+const TooltipSpan = applyCustomStyles(
+  styled.span<TooltipSpanProps>((props) => {
+    const theme = props.theme;
+    const isLight = theme.mode === 'light';
 
-  return {
-    backgroundColor: isLight ? theme.colors.neutral[900] : theme.colors.neutral[600],
-    color: theme.colors.neutral.white,
-    position: 'absolute',
-    visibility: 'hidden',
-    width: 'max-content',
-    maxWidth: 200,
-    textAlign: 'center',
-    borderRadius: props.theme.borderRadius(4),
-    padding: resolvePadding(props.$padding),
-    zIndex: 9999,
-    opacity: 0,
-    transition: 'all 0.2s',
-  };
-});
-
-const TopTooltip = styled(TooltipSpan)<TooltipSpanProps>(({ theme, $tooltipWidth }: StyledProps<TooltipSpanProps>) => ({
-  bottom: '100%',
-  left: `calc(50% - ${$tooltipWidth / 2}px)`,
-  marginBottom: computeTooltipMarginY(theme),
-}));
-
-const BottomTooltip = styled(TooltipSpan)<TooltipSpanProps>(
-  ({ theme, $tooltipWidth }: StyledProps<TooltipSpanProps>) => ({
-    top: '100%',
-    left: `calc(50% - ${$tooltipWidth / 2}px)`,
-    marginTop: computeTooltipMarginY(theme),
+    return {
+      backgroundColor: isLight ? theme.colors.neutral[900] : theme.colors.neutral[600],
+      color: theme.colors.neutral.white,
+      position: 'fixed',
+      top: 0,
+      left: 0,
+      visibility: props.$visible ? 'visible' : 'hidden',
+      opacity: props.$visible ? 1 : 0,
+      transform: props.$visible ? 'scale(1.05)' : undefined,
+      pointerEvents: 'none',
+      width: 'max-content',
+      maxWidth: 200,
+      textAlign: 'center',
+      borderRadius: theme.borderRadius(4),
+      padding: resolvePadding(props.$padding),
+      zIndex: 10001,
+      transition: 'opacity 0.2s, transform 0.2s, visibility 0.2s',
+    };
   }),
 );
 
-const LeftTooltip = styled(TooltipSpan)<TooltipSpanProps>(
-  ({ theme, $tooltipWidth, $tooltipTop }: StyledProps<TooltipSpanProps>) => ({
-    marginRight: computeTooltipMarginX(theme),
-    right: '100%',
-    top: $tooltipTop,
-    marginLeft: -$tooltipWidth / 2,
-  }),
-);
-
-const RightTooltip = styled(TooltipSpan)<TooltipSpanProps>(
-  ({ theme, $tooltipWidth, $tooltipTop }: StyledProps<TooltipSpanProps>) => ({
-    top: $tooltipTop,
-    right: -($tooltipWidth + computeTooltipMarginX(theme)),
-  }),
-);
-
-const ChildrenWrapper = styled.div({
-  [`&:hover + ${TooltipSpan}`]: {
-    visibility: 'visible',
-    opacity: 1,
-    transform: 'scale(1.05)',
-  },
-});
+const ChildrenWrapper = styled.div({});
 
 const MainDiv = styled.div(() => ({
   position: 'relative',
@@ -137,13 +112,6 @@ const TooltipText = styled(Text)(() => ({
     lineHeight: 1.5,
   },
 }));
-
-const mapDirectionToTooltip: Record<TooltipDirection, typeof TooltipSpan> = {
-  top: applyCustomStyles(TopTooltip),
-  right: applyCustomStyles(RightTooltip),
-  bottom: applyCustomStyles(BottomTooltip),
-  left: applyCustomStyles(LeftTooltip),
-};
 
 /** A small text popup that appears on hover, positioned relative to its trigger element. */
 export const Tooltip = forwardRef<HTMLDivElement, TooltipProps & InternalProps>(
@@ -167,58 +135,103 @@ export const Tooltip = forwardRef<HTMLDivElement, TooltipProps & InternalProps>(
       defaultProps,
     });
 
-    const [tooltipTop, setTooltipTop] = useState<number | undefined>(undefined);
-    const [tooltipWidth, setTooltipWidth] = useState<number | undefined>(undefined);
+    const theme = useTheme() as Theme;
+    const [isVisible, setIsVisible] = useState(false);
     const childrenContainerRef = useRef<HTMLDivElement>(null);
-    const tooltipRef = useRef<HTMLDivElement>(null);
+    const tooltipRef = useRef<HTMLSpanElement>(null);
 
-    useImperativeHandle(forwardedRef, () => tooltipRef.current as HTMLDivElement);
+    useImperativeHandle(forwardedRef, () => tooltipRef.current as unknown as HTMLDivElement);
+
+    const positionTooltip = useCallback(() => {
+      const trigger = childrenContainerRef.current;
+      const tooltip = tooltipRef.current;
+      if (!trigger || !tooltip) return;
+
+      const rect = trigger.getBoundingClientRect();
+      const width = tooltip.offsetWidth;
+      const height = tooltip.offsetHeight;
+      const marginX = computeTooltipMarginX(theme);
+      const marginY = computeTooltipMarginY(theme);
+      const centerX = rect.left + rect.width / 2 - width / 2;
+      const centerY = rect.top + rect.height / 2 - height / 2;
+
+      const positions: Record<TooltipDirection, { top: number; left: number }> = {
+        top: { top: rect.top - marginY - height, left: centerX },
+        bottom: { top: rect.bottom + marginY, left: centerX },
+        left: { top: centerY, left: rect.left - marginX - width },
+        right: { top: centerY, left: rect.right + marginX },
+      };
+      const { top, left } = positions[direction];
+
+      tooltip.style.top = `${top}px`;
+      tooltip.style.left = `${left}px`;
+    }, [direction, theme]);
+
+    useLayoutEffect(() => {
+      if (isVisible) positionTooltip();
+    }, [isVisible, text, positionTooltip]);
 
     useEffect(() => {
-      const handleTooltipPlacement = () => {
-        if (childrenContainerRef.current && tooltipRef.current) {
-          const childrenContainerRect = childrenContainerRef.current.getBoundingClientRect();
-          const tooltipRect = tooltipRef.current.getBoundingClientRect();
+      if (!isVisible) return;
 
-          if (direction === 'left' || direction === 'right') {
-            setTooltipTop(childrenContainerRect.height / 2 - tooltipRect.height / 2);
-          } else {
-            setTooltipTop(undefined);
-          }
-
-          setTooltipWidth(tooltipRect.width);
-        }
+      window.addEventListener('scroll', positionTooltip, true);
+      window.addEventListener('resize', positionTooltip);
+      return () => {
+        window.removeEventListener('scroll', positionTooltip, true);
+        window.removeEventListener('resize', positionTooltip);
       };
+    }, [isVisible, positionTooltip]);
 
-      if (tooltipRef.current) {
-        new ResizeObserver(handleTooltipPlacement).observe(tooltipRef.current);
-      }
-      if (childrenContainerRef.current) {
-        new ResizeObserver(handleTooltipPlacement).observe(childrenContainerRef.current);
-      }
-    }, [tooltipRef, childrenContainerRef, direction, text]);
+    const handleMouseEnter: MouseEventHandler<HTMLDivElement> = (e) => {
+      setIsVisible(true);
+      triggerHTMLAttributes?.onMouseEnter?.(e);
+    };
 
-    const TooltipComponent = mapDirectionToTooltip[direction];
+    const handleMouseLeave: MouseEventHandler<HTMLDivElement> = (e) => {
+      setIsVisible(false);
+      triggerHTMLAttributes?.onMouseLeave?.(e);
+    };
+
+    const handleFocus: FocusEventHandler<HTMLDivElement> = (e) => {
+      setIsVisible(true);
+      triggerHTMLAttributes?.onFocus?.(e);
+    };
+
+    const handleBlur: FocusEventHandler<HTMLDivElement> = (e) => {
+      setIsVisible(false);
+      triggerHTMLAttributes?.onBlur?.(e);
+    };
+
+    const tooltip = (
+      <TooltipSpan
+        {...tooltipHTMLAttributes}
+        ref={tooltipRef}
+        role="tooltip"
+        $visible={isVisible}
+        $padding={padding}
+        $customizations={customizations.components?.tooltip}
+        className={joinClasses('tooltip-content', `tooltip-${direction}`, className, tooltipHTMLAttributes?.className)}
+      >
+        <TooltipText variant="caption" {...textProps}>
+          {text}
+        </TooltipText>
+      </TooltipSpan>
+    );
 
     return (
       <MainDiv ref={forwardedRef} className={joinClasses('tooltip-root', rootHTMLAttributes?.className)} {...rootHTMLAttributes}>
-        <ChildrenWrapper ref={childrenContainerRef} className={joinClasses('tooltip-trigger', triggerHTMLAttributes?.className)} {...triggerHTMLAttributes}>
+        <ChildrenWrapper
+          {...triggerHTMLAttributes}
+          ref={childrenContainerRef}
+          className={joinClasses('tooltip-trigger', triggerHTMLAttributes?.className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+        >
           {children}
         </ChildrenWrapper>
-        <TooltipComponent
-          ref={tooltipRef}
-          $tooltipWidth={tooltipWidth}
-          $tooltipTop={tooltipTop}
-          $direction={direction}
-          $padding={padding}
-          $customizations={customizations.components?.tooltip}
-          className={joinClasses('tooltip-content', className, tooltipHTMLAttributes?.className)}
-          {...tooltipHTMLAttributes}
-        >
-          <TooltipText variant="caption" {...textProps}>
-            {text}
-          </TooltipText>
-        </TooltipComponent>
+        {typeof document !== 'undefined' && createPortal(tooltip, document.body)}
       </MainDiv>
     );
   },
