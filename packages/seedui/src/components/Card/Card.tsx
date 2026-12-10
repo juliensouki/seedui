@@ -38,6 +38,8 @@ const resolvePadding = (padding: number | string): string =>
 const CardDiv = applyCustomStyles(
   styled.div<StyledComponentsPrefix<Required<CardProps>>>(({ theme, $variant, $padding }) => {
     const isLight = theme.mode === 'light';
+    const isOutlined = $variant === 'outlined';
+    const borderColor = isLight ? theme.colors.neutral[200] : theme.colors.neutral[400];
 
     return {
       display: 'block',
@@ -45,11 +47,8 @@ const CardDiv = applyCustomStyles(
       padding: resolvePadding($padding),
       backgroundColor: isLight ? theme.colors.neutral.white : theme.colors.neutral[200],
       borderRadius: theme.borderRadius(3),
-      boxShadow: theme.boxShadow[1],
-      border:
-        $variant === 'outlined'
-          ? `1px solid ${isLight ? theme.colors.neutral[200] : theme.colors.neutral[400]}`
-          : 'none',
+      boxShadow: isOutlined ? 'none' : theme.boxShadow[1],
+      border: isOutlined ? `1px solid ${borderColor}` : 'none',
     };
   }),
 );
