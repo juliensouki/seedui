@@ -1,9 +1,9 @@
 import {
-  FocusEvent,
+  FocusEventHandler,
   ForwardedRef,
   forwardRef,
   HTMLAttributes,
-  MouseEvent,
+  MouseEventHandler,
   ReactNode,
   useCallback,
   useContext,
@@ -182,6 +182,26 @@ export const Tooltip = forwardRef<HTMLDivElement, TooltipProps & InternalProps>(
       };
     }, [isVisible, positionTooltip]);
 
+    const handleMouseEnter: MouseEventHandler<HTMLDivElement> = (e) => {
+      setIsVisible(true);
+      triggerHTMLAttributes?.onMouseEnter?.(e);
+    };
+
+    const handleMouseLeave: MouseEventHandler<HTMLDivElement> = (e) => {
+      setIsVisible(false);
+      triggerHTMLAttributes?.onMouseLeave?.(e);
+    };
+
+    const handleFocus: FocusEventHandler<HTMLDivElement> = (e) => {
+      setIsVisible(true);
+      triggerHTMLAttributes?.onFocus?.(e);
+    };
+
+    const handleBlur: FocusEventHandler<HTMLDivElement> = (e) => {
+      setIsVisible(false);
+      triggerHTMLAttributes?.onBlur?.(e);
+    };
+
     const tooltip = (
       <TooltipSpan
         {...tooltipHTMLAttributes}
@@ -204,22 +224,10 @@ export const Tooltip = forwardRef<HTMLDivElement, TooltipProps & InternalProps>(
           {...triggerHTMLAttributes}
           ref={childrenContainerRef}
           className={joinClasses('tooltip-trigger', triggerHTMLAttributes?.className)}
-          onMouseEnter={(e: MouseEvent<HTMLDivElement>) => {
-            setIsVisible(true);
-            triggerHTMLAttributes?.onMouseEnter?.(e);
-          }}
-          onMouseLeave={(e: MouseEvent<HTMLDivElement>) => {
-            setIsVisible(false);
-            triggerHTMLAttributes?.onMouseLeave?.(e);
-          }}
-          onFocus={(e: FocusEvent<HTMLDivElement>) => {
-            setIsVisible(true);
-            triggerHTMLAttributes?.onFocus?.(e);
-          }}
-          onBlur={(e: FocusEvent<HTMLDivElement>) => {
-            setIsVisible(false);
-            triggerHTMLAttributes?.onBlur?.(e);
-          }}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
         >
           {children}
         </ChildrenWrapper>
