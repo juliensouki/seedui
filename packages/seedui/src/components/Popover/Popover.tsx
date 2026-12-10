@@ -23,6 +23,10 @@ import { SeedContext } from '../ThemeProvider/context';
 
 export type PopoverVerticalAlignment = 'top' | 'bottom' | 'center';
 export type PopoverHorizontalAlignment = 'left' | 'right' | 'center';
+export interface PopoverOffset {
+  x?: number;
+  y?: number;
+}
 
 /** A floating panel anchored to a trigger element, used for menus, tooltips, or contextual content. */
 export interface PopoverProps {
@@ -38,6 +42,8 @@ export interface PopoverProps {
   horizontalAlignment?: PopoverHorizontalAlignment;
   /** Gap in pixels between the trigger and the panel. */
   spacing?: number;
+  /** Extra shift in pixels applied to the panel after alignment. Defaults to { x: 0, y: 0 }. */
+  offset?: PopoverOffset;
   /** The trigger element that the popover anchors to. */
   children: ReactNode;
   /** Content rendered inside the floating panel. */
@@ -68,6 +74,7 @@ const defaultProps: PopoverProps = {
   verticalAlignment: 'bottom',
   horizontalAlignment: 'center',
   spacing: undefined,
+  offset: { x: 0, y: 0 },
   children: <></>,
   content: <></>,
   closeOnOutsideClick: true,
@@ -121,6 +128,7 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps & InternalProps>(
       verticalAlignment,
       horizontalAlignment,
       spacing,
+      offset,
       children,
       content,
       closeOnOutsideClick,
@@ -141,6 +149,8 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps & InternalProps>(
     const triggerRef = useRef<HTMLDivElement>(null);
     const popoverRef = useRef<HTMLDivElement>(null);
     const theme = useTheme() as Theme;
+    const offsetX = offset?.x ?? 0;
+    const offsetY = offset?.y ?? 0;
 
     useImperativeHandle(forwardedRef, () => triggerRef.current as HTMLDivElement);
 
@@ -211,12 +221,12 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps & InternalProps>(
       }
 
       // Apply position directly to DOM (no state update = no re-render = no flicker)
-      popoverRef.current.style.top = `${top}px`;
-      popoverRef.current.style.left = `${left}px`;
+      popoverRef.current.style.top = `${top + offsetY}px`;
+      popoverRef.current.style.left = `${left + offsetX}px`;
       popoverRef.current.style.transform = `translate(${translateX}, ${translateY})`;
       popoverRef.current.style.visibility = 'visible';
       popoverRef.current.style.opacity = '1';
-    }, [verticalAlignment, horizontalAlignment, spacing, theme]);
+    }, [verticalAlignment, horizontalAlignment, spacing, offsetX, offsetY, theme]);
 
     useLayoutEffect(() => {
       if (!isOpen) {
