@@ -9,13 +9,17 @@ import {
   MouseEventHandler,
   RefObject,
   useId,
+  useCallback,
+  useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useContext,
   CSSProperties,
 } from 'react';
+import { createPortal } from 'react-dom';
 import styled from 'styled-components';
 
 import { MenuItem, SelectOption } from './MenuItem';
@@ -206,11 +210,8 @@ const SelectArrowContainer = styled.div({
 });
 
 const SelectMenu = styled.div<{ $menuHeight: string | number }>(({ theme, $menuHeight }) => ({
-  position: 'absolute',
-  top: 'calc(100% + 8px)',
-  left: 0,
-  zIndex: 9999,
-  width: '100%',
+  position: 'fixed',
+  zIndex: 10001,
   maxHeight: typeof $menuHeight === 'number' ? `${$menuHeight}px` : $menuHeight,
   overflowY: 'auto',
   borderRadius: theme.borderRadius(2),
@@ -268,6 +269,8 @@ export const Select = forwardRef<HTMLDivElement, SelectProps & InternalProps>(
     const menuItemsRefs = useRef<Map<number, HTMLDivElement>>();
     const inputRef = useRef<HTMLInputElement | HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLDivElement>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
     const skipOpenOnceRef = useRef<boolean>(false);
 
     useImperativeHandle(forwardedRef, () => containerRef.current as HTMLDivElement);
@@ -278,6 +281,39 @@ export const Select = forwardRef<HTMLDivElement, SelectProps & InternalProps>(
       () => options.find((i) => i.value === value) || undefined,
       [options, value],
     );
+
+    const positionMenu = useCallback(() => {
+      const trigger = triggerRef.current;
+      const menu = menuRef.current;
+      if (!trigger || !menu) return;
+
+      const gap = 8;
+      const rect = trigger.getBoundingClientRect();
+      const menuHeight = menu.offsetHeight;
+      const spaceBelow = window.innerHeight - rect.bottom - gap;
+      const spaceAbove = rect.top - gap;
+      const openAbove = menuHeight > spaceBelow && spaceAbove > spaceBelow;
+
+      menu.style.left = `${rect.left}px`;
+      menu.style.width = `${rect.width}px`;
+      menu.style.top = `${openAbove ? rect.top - gap - menuHeight : rect.bottom + gap}px`;
+      menu.style.visibility = 'visible';
+    }, []);
+
+    useLayoutEffect(() => {
+      if (isMenuOpen) positionMenu();
+    }, [isMenuOpen, options, positionMenu]);
+
+    useEffect(() => {
+      if (!isMenuOpen) return;
+
+      window.addEventListener('scroll', positionMenu, true);
+      window.addEventListener('resize', positionMenu);
+      return () => {
+        window.removeEventListener('scroll', positionMenu, true);
+        window.removeEventListener('resize', positionMenu);
+      };
+    }, [isMenuOpen, positionMenu]);
 
     const buildRefMap = () => {
       if (!menuItemsRefs.current) menuItemsRefs.current = new Map();
@@ -304,7 +340,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps & InternalProps>(
 
     const handleContainerBlur: FocusEventHandler<HTMLDivElement> = (e) => {
       const next = e.relatedTarget as Node | null;
-      if (next && e.currentTarget.contains(next)) return;
+      if (next && (e.currentTarget.contains(next) || menuRef.current?.contains(next))) return;
       setIsMenuOpen(false);
     };
 
@@ -374,6 +410,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps & InternalProps>(
 
         <SelectContainer
           {...containerHTMLAttributes}
+          ref={triggerRef}
           onFocus={handleContainerFocus}
           onBlur={handleContainerBlur}
           onKeyDown={handleKeyboard}
@@ -424,9 +461,11 @@ export const Select = forwardRef<HTMLDivElement, SelectProps & InternalProps>(
             />
           </SelectArrowContainer>
 
-          {isMenuOpen && (
+          {isMenuOpen && createPortal(
             <SelectMenu
               {...menuHTMLAttributes}
+              ref={menuRef}
+              style={{ visibility: 'hidden', ...menuHTMLAttributes?.style }}
               $menuHeight={menuHeight}
               $customizations={customizations.components?.select}
               className={joinClasses('select-menu', menuHTMLAttributes?.className)}
@@ -451,7 +490,8 @@ export const Select = forwardRef<HTMLDivElement, SelectProps & InternalProps>(
                   />
                 ))
               )}
-            </SelectMenu>
+            </SelectMenu>,
+            document.body,
           )}
         </SelectContainer>
       </SelectDiv>
