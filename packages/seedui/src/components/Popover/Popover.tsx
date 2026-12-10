@@ -92,7 +92,7 @@ const PopoverContainer = applyCustomStyles(
       borderRadius: theme.borderRadius(4),
       boxShadow: theme.boxShadow[1],
       boxSizing: 'border-box',
-      zIndex: 9999,
+      zIndex: 10001,
       minWidth: 100,
       maxWidth: 400,
       transition: 'opacity 0.15s ease-out',
