@@ -25,7 +25,7 @@ export const selectDoc: ComponentDoc = {
   description: 'Dropdown for picking a single value from a list of options.',
   overview: 'A dropdown for selecting one value from a list. Options can include icons. For free-form text, use Input instead.',
   props: [
-    { name: 'options', type: 'SelectOption[]', default: '—', description: 'Array of { value, label, icon? }. Required.' },
+    { name: 'options', type: '(SelectOption | SelectOptionGroup)[]', default: '—', description: 'Array of { value, label, icon? }, or groups of { label, options } rendered under a header. Required.' },
     { name: 'onChange', type: '(value: string | null) => void', default: '—', description: 'Called when selection changes. Required.' },
     { name: 'value', type: 'string | null', default: 'null', description: 'Currently selected value.' },
     { name: 'placeholder', type: 'string', default: '—', description: 'Placeholder when nothing selected.' },
@@ -42,6 +42,7 @@ export const selectDoc: ComponentDoc = {
     { name: 'Menu', htmlAttribute: 'menu', cssClass: 'select-menu' },
     { name: 'Menu item', htmlAttribute: 'menuItem', cssClass: 'select-menu-item' },
     { name: 'Menu item icon', htmlAttribute: 'menuItemIcon', cssClass: 'select-menu-item-icon' },
+    { name: 'Menu group label', htmlAttribute: 'menuGroupLabel', cssClass: 'select-menu-group-label' },
   ],
   example: SelectExample,
   code: `const [value, setValue] = useState(null);
@@ -110,6 +111,32 @@ export const selectDoc: ComponentDoc = {
   value="locked"
   onChange={() => {}}
   disabled
+  width={300}
+/>`,
+    },
+    {
+      code: `const [value, setValue] = useState(null);
+
+<Select
+  options={[
+    {
+      label: 'Solid',
+      options: [
+        { value: 'white', label: 'White' },
+        { value: 'black', label: 'Black' },
+      ],
+    },
+    {
+      label: 'Grain',
+      options: [
+        { value: 'paper', label: 'Paper' },
+        { value: 'film', label: 'Film' },
+      ],
+    },
+  ]}
+  value={value}
+  onChange={setValue}
+  placeholder="Pick a background"
   width={300}
 />`,
     },

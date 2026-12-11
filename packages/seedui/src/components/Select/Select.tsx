@@ -22,8 +22,8 @@ import {
 import { createPortal } from 'react-dom';
 import styled from 'styled-components';
 
-import { MenuItem, SelectOption } from './MenuItem';
-import { SelectActiveItemStyle, optionIconStyles } from './shared';
+import { MenuItem } from './MenuItem';
+import { SelectActiveItemStyle, SelectOption, SelectOptionGroup, isOptionGroup, optionIconStyles } from './shared';
 import { applyCustomStyles, getCustomStyles, shouldForwardProp } from '../../utils/custom-styles';
 import { joinClasses } from '../../utils/classes';
 import { getFocusRingBoxShadow } from '../../utils/focus-ring';
@@ -38,8 +38,8 @@ export type SelectStates = 'default' | 'disabled' | 'active';
 
 /** A dropdown selector for choosing a single option from a list. */
 export interface SelectProps {
-  /** Array of selectable options with value, label, and optional icon. */
-  options: SelectOption[];
+  /** Options with value, label and optional icon, or groups of options rendered under a non-selectable header. */
+  options: Array<SelectOption | SelectOptionGroup>;
   /** Called with the selected value (or null if cleared). */
   onChange: (value: string | null) => void;
   /** Currently selected value (controlled). */
@@ -60,7 +60,7 @@ export interface SelectProps {
   activeItemStyle?: SelectActiveItemStyle;
   /** Disables the select and applies a muted appearance. */
   disabled?: boolean;
-  /** Access underlying DOM elements (root, container, arrow, menu, menuItem, menuItemIcon). */
+  /** Access underlying DOM elements (root, container, arrow, menu, menuItem, menuItemIcon, menuGroupLabel). */
   elementProps?: {
     root?: HTMLAttributes<HTMLDivElement>;
     container?: HTMLAttributes<HTMLDivElement>;
@@ -68,6 +68,7 @@ export interface SelectProps {
     menu?: HTMLAttributes<HTMLDivElement>;
     menuItem?: HTMLAttributes<HTMLDivElement>;
     menuItemIcon?: HTMLAttributes<HTMLElement>;
+    menuGroupLabel?: HTMLAttributes<HTMLDivElement>;
   };
 }
 
@@ -85,6 +86,7 @@ const defaultProps: SelectProps = {
     menu: {},
     menuItem: {},
     menuItemIcon: {},
+    menuGroupLabel: {},
   },
 };
 
@@ -225,6 +227,27 @@ const SelectMenu = styled.div<{ $menuHeight: string | number }>(({ theme, $menuH
   },
 }));
 
+const SelectMenuGroup = styled.div(({ theme }) => ({
+  '&:not(:first-child)': {
+    margin: '4px -4px 0',
+    padding: '4px 4px 0',
+    borderTop: `1px solid ${theme.mode === 'light' ? theme.colors.neutral[200] : theme.colors.neutral[300]}`,
+  },
+  '& + .select-menu-item': {
+    marginTop: 4,
+  },
+}));
+
+const SelectMenuGroupLabel = styled.div(({ theme }) => ({
+  padding: '6px 10px 2px',
+  fontFamily: theme.typography.small.fontFamily,
+  fontSize: theme.typography.small.fontSize,
+  fontWeight: 400,
+  color: theme.mode === 'light' ? theme.colors.neutral[400] : theme.colors.neutral[600],
+  cursor: 'default',
+  userSelect: 'none',
+}));
+
 type SelectBaseProps = SelectProps & InternalProps & { style?: CSSProperties };
 
 const SelectBase = forwardRef<HTMLDivElement, SelectBaseProps>(
@@ -248,6 +271,7 @@ const SelectBase = forwardRef<HTMLDivElement, SelectBaseProps>(
         menu: menuHTMLAttributes,
         menuItem: menuItemHTMLAttributes,
         menuItemIcon: menuItemIconHTMLAttributes,
+        menuGroupLabel: menuGroupLabelHTMLAttributes,
       },
       className,
       style,
@@ -270,9 +294,14 @@ const SelectBase = forwardRef<HTMLDivElement, SelectBaseProps>(
 
     const uniqueId = useId();
 
+    const flatOptions = useMemo<SelectOption[]>(
+      () => options.flatMap((item) => (isOptionGroup(item) ? item.options : [item])),
+      [options],
+    );
+
     const activeItem = useMemo<SelectOption | undefined>(
-      () => options.find((i) => i.value === value) || undefined,
-      [options, value],
+      () => flatOptions.find((i) => i.value === value) || undefined,
+      [flatOptions, value],
     );
 
     const positionMenu = useCallback(() => {
@@ -371,19 +400,57 @@ const SelectBase = forwardRef<HTMLDivElement, SelectBaseProps>(
       if (e.key === 'ArrowUp') {
         e.preventDefault();
         if (!isMenuOpen) setIsMenuOpen(true);
-        setActiveItemInMenu((i) => (i === 0 ? options.length - 1 : i - 1));
+        setActiveItemInMenu((i) => (i === 0 ? flatOptions.length - 1 : i - 1));
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
         if (!isMenuOpen) setIsMenuOpen(true);
-        setActiveItemInMenu((i) => (i === options.length - 1 ? 0 : i + 1));
+        setActiveItemInMenu((i) => (i === flatOptions.length - 1 ? 0 : i + 1));
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        const newValue = options[activeItemInMenu]?.value;
+        const newValue = flatOptions[activeItemInMenu]?.value;
         handleItemClick(newValue);
       } else if (e.key === 'Escape') {
         e.preventDefault();
         setIsMenuOpen(false);
       }
+    };
+
+    const renderMenuItem = (option: SelectOption, index: number) => (
+      <MenuItem
+        key={index}
+        option={option}
+        index={index}
+        buildRefMap={buildRefMap}
+        isHighlighted={index === activeItemInMenu}
+        isActive={value === option.value && option.value !== null}
+        handleItemClick={handleItemClick}
+        selectUniqueId={uniqueId}
+        onHover={setActiveItemInMenu}
+        activeItemStyle={activeItemStyle}
+        htmlAttributes={menuItemHTMLAttributes}
+        iconHtmlAttributes={menuItemIconHTMLAttributes}
+      />
+    );
+
+    const renderMenuItems = () => {
+      let index = 0;
+      return options.map((item, itemIndex) => {
+        if (!isOptionGroup(item)) return renderMenuItem(item, index++);
+
+        const groupLabelId = `${uniqueId}-group-${itemIndex}`;
+        return (
+          <SelectMenuGroup key={groupLabelId} role="group" aria-labelledby={groupLabelId} className="select-menu-group">
+            <SelectMenuGroupLabel
+              {...menuGroupLabelHTMLAttributes}
+              id={groupLabelId}
+              className={joinClasses('select-menu-group-label', menuGroupLabelHTMLAttributes?.className)}
+            >
+              {item.label}
+            </SelectMenuGroupLabel>
+            {item.options.map((option) => renderMenuItem(option, index++))}
+          </SelectMenuGroup>
+        );
+      });
     };
 
     return (
@@ -461,25 +528,10 @@ const SelectBase = forwardRef<HTMLDivElement, SelectBaseProps>(
               $menuHeight={menuHeight}
               className={joinClasses('select-menu', menuHTMLAttributes?.className)}
             >
-              {options.length === 0 ? (
+              {flatOptions.length === 0 ? (
                 <MenuItem option={{ label: noOptionMessage, value: null }} index={0} />
               ) : (
-                options.map((option, index) => (
-                  <MenuItem
-                    key={index}
-                    option={option}
-                    index={index}
-                    buildRefMap={buildRefMap}
-                    isHighlighted={index === activeItemInMenu}
-                    isActive={value === option.value && option.value !== null}
-                    handleItemClick={handleItemClick}
-                    selectUniqueId={uniqueId}
-                    onHover={setActiveItemInMenu}
-                    activeItemStyle={activeItemStyle}
-                    htmlAttributes={menuItemHTMLAttributes}
-                    iconHtmlAttributes={menuItemIconHTMLAttributes}
-                  />
-                ))
+                renderMenuItems()
               )}
             </SelectMenu>,
             document.body,
