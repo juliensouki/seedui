@@ -4,7 +4,7 @@ import styled from 'styled-components';
 import { getDefaultProps } from '../../utils/props';
 import { getFocusRingBoxShadow } from '../../utils/focus-ring';
 import { joinClasses } from '../../utils/classes';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { getCustomStyles, shouldForwardProp } from '../../utils/custom-styles';
 import { SeedContext } from '../ThemeProvider/context';
 import { SeedContextType } from '../../types';
 import { Input } from '../Input';
@@ -54,52 +54,6 @@ const defaultProps: SearchBarProps = {
   hideButton: false,
 };
 
-const SearchBarContainer = applyCustomStyles(
-  styled.div<
-    StyledComponentsPrefix<{ isFocused?: boolean; disabled?: boolean; width?: string | number; hideButton?: boolean }>
-  >(({ theme, $isFocused, $disabled, $width, $hideButton }) => {
-    const isLight = theme.mode === 'light';
-    return {
-      display: 'flex',
-      alignItems: 'center',
-      width: $width,
-      backgroundColor: $disabled
-        ? isLight
-          ? theme.colors.neutral[100]
-          : theme.colors.neutral[300]
-        : isLight
-        ? theme.colors.neutral.white
-        : theme.colors.neutral[300],
-      padding: $hideButton
-        ? `${theme.spacing(1.5)}px ${theme.spacing(1.5)}px ${theme.spacing(1.5)}px ${theme.spacing(0.5)}px`
-        : `${theme.spacing(0.625)}px`,
-      borderRadius: theme.borderRadius(4),
-      border: `1px solid ${
-        $disabled
-          ? isLight
-            ? theme.colors.neutral[200]
-            : theme.colors.neutral[400]
-          : isLight
-          ? theme.colors.neutral[300]
-          : theme.colors.neutral[600]
-      }`,
-
-      ...(!$disabled &&
-        !$isFocused && {
-        '&:hover': {
-          borderColor: isLight ? theme.colors.neutral[500] : theme.colors.neutral[800],
-        },
-      }),
-
-      ...($isFocused &&
-        !$disabled && {
-        boxShadow: getFocusRingBoxShadow(theme),
-        borderColor: theme.colors.primary.default,
-      }),
-    };
-  }),
-);
-
 const SearchInput = Input;
 
 const SearchButton = styled(Button)(({ theme }) => {
@@ -134,8 +88,9 @@ const IconWrapper = styled.div<StyledComponentsPrefix<{ disabled?: boolean }>>((
   };
 });
 
-/** A search input with an integrated icon and optional submit button. */
-export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps & InternalProps>(
+type SearchBarBaseProps = SearchBarProps & InternalProps & Pick<HTMLAttributes<HTMLDivElement>, 'style'>;
+
+const SearchBarBase = forwardRef<HTMLInputElement, SearchBarBaseProps>(
   (props, forwardedRef: ForwardedRef<HTMLInputElement>) => {
     const { customizations } = useContext<SeedContextType>(SeedContext);
     const [isFocused, setIsFocused] = useState<boolean>(false);
@@ -145,28 +100,28 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps & InternalP
       placeholder,
       disabled,
       inputValidation,
-      width,
       onChange,
       onSearch,
       buttonLabel,
       hideButton,
       className,
+      style,
       elementProps = {},
-    } = getDefaultProps<SearchBarProps & InternalProps>({
+    } = getDefaultProps<SearchBarBaseProps>({
       providedProps: props,
       globalDefaultProps: customizations?.components?.searchBar?.defaultProps,
       defaultProps,
     });
 
+    const handleInputFocus = () => setIsFocused(true);
+    const handleInputBlur = () => setIsFocused(false);
+
     return (
-      <SearchBarContainer
+      <div
         {...elementProps.root}
         className={joinClasses('search-bar-root', className, elementProps.root?.className)}
-        $width={width}
-        $customizations={customizations.components?.searchBar}
-        $isFocused={isFocused}
-        $disabled={disabled}
-        $hideButton={hideButton}
+        style={style ? { ...elementProps.root?.style, ...style } : elementProps.root?.style}
+        data-focused={isFocused ? '' : undefined}
       >
         <IconWrapper
           {...elementProps.icon}
@@ -210,8 +165,8 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps & InternalP
                 outline: 'none',
                 background: 'transparent',
               },
-              onFocus: () => setIsFocused(true),
-              onBlur: () => setIsFocused(false),
+              onFocus: handleInputFocus,
+              onBlur: handleInputBlur,
             },
           }}
         />
@@ -221,9 +176,61 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps & InternalP
             {buttonLabel}
           </SearchButton>
         )}
-      </SearchBarContainer>
+      </div>
     );
   },
 );
+
+SearchBarBase.displayName = 'SearchBarBase';
+
+/** A search input with an integrated icon and optional submit button. */
+export const SearchBar = styled(SearchBarBase).withConfig({
+  shouldForwardProp: shouldForwardProp(['inputValidation', 'width', 'onSearch', 'buttonLabel', 'hideButton', 'elementProps']),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<SearchBarProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.searchBar?.defaultProps,
+    defaultProps,
+  });
+  const { disabled, width, hideButton } = resolvedProps;
+  const isLight = theme.mode === 'light';
+
+  return {
+    display: 'flex',
+    alignItems: 'center',
+    width,
+    backgroundColor: disabled
+      ? isLight
+        ? theme.colors.neutral[100]
+        : theme.colors.neutral[300]
+      : isLight
+      ? theme.colors.neutral.white
+      : theme.colors.neutral[300],
+    padding: hideButton
+      ? `${theme.spacing(1.5)}px ${theme.spacing(1.5)}px ${theme.spacing(1.5)}px ${theme.spacing(0.5)}px`
+      : `${theme.spacing(0.625)}px`,
+    borderRadius: theme.borderRadius(4),
+    border: `1px solid ${
+      disabled
+        ? isLight
+          ? theme.colors.neutral[200]
+          : theme.colors.neutral[400]
+        : isLight
+        ? theme.colors.neutral[300]
+        : theme.colors.neutral[600]
+    }`,
+
+    ...(!disabled && {
+      '&:not([data-focused]):hover': {
+        borderColor: isLight ? theme.colors.neutral[500] : theme.colors.neutral[800],
+      },
+      '&[data-focused]': {
+        boxShadow: getFocusRingBoxShadow(theme),
+        borderColor: theme.colors.primary.default,
+      },
+    }),
+    ...getCustomStyles(theme.components?.searchBar, resolvedProps, theme),
+  };
+});
 
 SearchBar.displayName = 'SearchBar';

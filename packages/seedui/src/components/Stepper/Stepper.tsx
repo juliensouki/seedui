@@ -1,12 +1,12 @@
-import { ForwardedRef, forwardRef, FunctionComponent, HTMLAttributes, useContext } from 'react';
+import { forwardRef, FunctionComponent, HTMLAttributes, useContext } from 'react';
 import styled from 'styled-components';
 
 import { getDefaultProps } from '../../utils/props';
 import { joinClasses } from '../../utils/classes';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { getCustomStyles, shouldForwardProp } from '../../utils/custom-styles';
 import { SeedContext } from '../ThemeProvider/context';
 import { SeedContextType } from '../../types';
-import { StyledComponentsPrefix, InternalProps } from '../../types/internal';
+import { StyledComponentsPrefix } from '../../types/internal';
 import { Text } from '../Text';
 
 /** A horizontal step indicator showing progress through a multi-step flow. */
@@ -36,21 +36,6 @@ const defaultProps: StepperProps = {
     stepLabel: {},
   },
 };
-
-const StepperContainer = applyCustomStyles(
-  styled.div(({ theme }) => ({
-    display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: theme.spacing(1),
-    width: '100%',
-    maxWidth: '100%',
-    boxSizing: 'border-box',
-    [`@media only screen and (max-width: ${theme.breakpoints[theme.breakpoints.mobile]}px)`]: {
-      gap: theme.spacing(0.5),
-    },
-  })),
-);
 
 const StepWrapper = styled.div(({ theme }) => {
   return {
@@ -155,53 +140,80 @@ const RightChevron: FunctionComponent<{ size?: number }> = ({ size = 12 }) => (
   </CheckIconStyled>
 );
 
+type StepperBaseProps = StepperProps & Pick<HTMLAttributes<HTMLDivElement>, 'style'>;
+
+const StepperBase = forwardRef<HTMLDivElement, StepperBaseProps>((props, forwardedRef) => {
+  const { customizations } = useContext<SeedContextType>(SeedContext);
+
+  const {
+    steps,
+    activeStep,
+    className,
+    style,
+    elementProps: {
+      root: rootHTMLAttributes,
+      step: stepHTMLAttributes,
+      stepCircle: stepCircleHTMLAttributes,
+      stepLabel: stepLabelHTMLAttributes,
+    } = {},
+  } = getDefaultProps<StepperBaseProps>({
+    providedProps: props,
+    globalDefaultProps: customizations?.components?.stepper?.defaultProps,
+    defaultProps,
+  });
+
+  return (
+    <div
+      {...rootHTMLAttributes}
+      ref={forwardedRef}
+      className={joinClasses('stepper-root', className, rootHTMLAttributes?.className)}
+      style={{ ...rootHTMLAttributes?.style, ...style }}
+    >
+      {steps.map((step, index) => {
+        const isChecked = index + 1 < activeStep;
+        const isActive = index + 1 === activeStep;
+
+        return (
+          <StepWrapper key={index} className={joinClasses('stepper-step', stepHTMLAttributes?.className)} {...stepHTMLAttributes}>
+            <StepLabelContainer>
+              <StepCircle $isActive={isChecked || isActive} className={joinClasses('stepper-step-circle', stepCircleHTMLAttributes?.className)} {...stepCircleHTMLAttributes}>
+                {isChecked ? <CheckIcon /> : <StepNumberText>{index + 1}</StepNumberText>}
+              </StepCircle>
+              <StepLabel $isActive={isActive} className={joinClasses('stepper-step-label', stepLabelHTMLAttributes?.className)} {...stepLabelHTMLAttributes}>{step}</StepLabel>
+            </StepLabelContainer>
+            {index < steps.length - 1 && <RightChevron size={14} />}
+          </StepWrapper>
+        );
+      })}
+    </div>
+  );
+});
+
+StepperBase.displayName = 'StepperBase';
+
 /** A horizontal step indicator that shows progress through a sequential workflow. */
-export const Stepper = forwardRef<HTMLDivElement, StepperProps & InternalProps>(
-  (props, forwardedRef: ForwardedRef<HTMLDivElement>) => {
-    const { customizations } = useContext<SeedContextType>(SeedContext);
+export const Stepper = styled(StepperBase).withConfig({
+  shouldForwardProp: shouldForwardProp(['steps', 'activeStep', 'elementProps']),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<StepperProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.stepper?.defaultProps,
+    defaultProps,
+  });
 
-    const {
-      steps,
-      activeStep,
-      className,
-      elementProps: {
-        root: rootHTMLAttributes,
-        step: stepHTMLAttributes,
-        stepCircle: stepCircleHTMLAttributes,
-        stepLabel: stepLabelHTMLAttributes,
-      } = {},
-    } = getDefaultProps<StepperProps & InternalProps>({
-      providedProps: props,
-      globalDefaultProps: customizations?.components?.stepper?.defaultProps,
-      defaultProps,
-    });
-
-    return (
-      <StepperContainer
-        ref={forwardedRef}
-        className={joinClasses('stepper-root', className, rootHTMLAttributes?.className)}
-        $customizations={customizations.components?.stepper}
-        {...rootHTMLAttributes}
-      >
-        {steps.map((step, index) => {
-          const isChecked = index + 1 < activeStep;
-          const isActive = index + 1 === activeStep;
-
-          return (
-            <StepWrapper key={index} className={joinClasses('stepper-step', stepHTMLAttributes?.className)} {...stepHTMLAttributes}>
-              <StepLabelContainer>
-                <StepCircle $isActive={isChecked || isActive} className={joinClasses('stepper-step-circle', stepCircleHTMLAttributes?.className)} {...stepCircleHTMLAttributes}>
-                  {isChecked ? <CheckIcon /> : <StepNumberText>{index + 1}</StepNumberText>}
-                </StepCircle>
-                <StepLabel $isActive={isActive} className={joinClasses('stepper-step-label', stepLabelHTMLAttributes?.className)} {...stepLabelHTMLAttributes}>{step}</StepLabel>
-              </StepLabelContainer>
-              {index < steps.length - 1 && <RightChevron size={14} />}
-            </StepWrapper>
-          );
-        })}
-      </StepperContainer>
-    );
-  },
-);
+  return {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing(1),
+    width: '100%',
+    maxWidth: '100%',
+    boxSizing: 'border-box',
+    [`@media only screen and (max-width: ${theme.breakpoints[theme.breakpoints.mobile]}px)`]: {
+      gap: theme.spacing(0.5),
+    },
+    ...getCustomStyles(theme.components?.stepper, resolvedProps, theme),
+  };
+});
 
 Stepper.displayName = 'Stepper';

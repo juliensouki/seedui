@@ -4,7 +4,7 @@ import styled from 'styled-components';
 import { getDefaultProps } from '../../utils/props';
 import { getFocusRingBoxShadow } from '../../utils/focus-ring';
 import { joinClasses } from '../../utils/classes';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { getCustomStyles, shouldForwardProp } from '../../utils/custom-styles';
 import { SeedContext } from '../ThemeProvider/context';
 import { SeedContextType } from '../../types';
 import { Input } from '../Input';
@@ -75,14 +75,6 @@ const defaultProps: TagSelectorProps = {
   },
 };
 
-const TagSelectorContainer = applyCustomStyles(
-  styled.div(({ theme }) => ({
-    display: 'flex',
-    flexDirection: 'column',
-    gap: theme.spacing(0.25),
-  })),
-);
-
 const InputContainer = styled.div<StyledComponentsPrefix<{ isFocused?: boolean; disabled?: boolean }>>(({ theme, $isFocused, $disabled }) => {
   const isLight = theme.mode === 'light';
   return {
@@ -147,8 +139,9 @@ const AddButton = styled(Button)(({ theme }) => {
   };
 });
 
-/** An input that lets users build a list of tags by typing and adding them one by one. */
-export const TagSelector = forwardRef<HTMLInputElement, TagSelectorProps & InternalProps>(
+type TagSelectorBaseProps = TagSelectorProps & InternalProps & Pick<HTMLAttributes<HTMLDivElement>, 'style'>;
+
+const TagSelectorBase = forwardRef<HTMLInputElement, TagSelectorBaseProps>(
   (props, forwardedRef: ForwardedRef<HTMLInputElement>) => {
     const { customizations } = useContext<SeedContextType>(SeedContext);
     const [isFocused, setIsFocused] = useState<boolean>(false);
@@ -165,10 +158,11 @@ export const TagSelector = forwardRef<HTMLInputElement, TagSelectorProps & Inter
       maxTags,
       label,
       className,
+      style,
       buttonLabel,
       forwardProps,
       elementProps,
-    } = getDefaultProps<TagSelectorProps & InternalProps>({
+    } = getDefaultProps<TagSelectorBaseProps>({
       providedProps: props,
       globalDefaultProps: customizations?.components?.tagSelector?.defaultProps,
       defaultProps,
@@ -201,12 +195,15 @@ export const TagSelector = forwardRef<HTMLInputElement, TagSelectorProps & Inter
       setInputValue(e.target.value);
     };
 
+    const handleInputFocus = () => setIsFocused(true);
+    const handleInputBlur = () => setIsFocused(false);
+
     const isAddDisabled =
       disabled || !inputValue.trim() || tags.includes(inputValue.trim()) || (maxTags ? tags.length >= maxTags : false);
 
     return (
       <ContainerWithLabel label={label} forwardProps={forwardProps} elementProps={elementProps} width={width} className="tag-selector-root">
-        <TagSelectorContainer className={joinClasses(className)} $customizations={customizations.components?.tagSelector}>
+        <div className={joinClasses(className)} style={style}>
           <InputContainer {...elementProps.inputContainer} $isFocused={isFocused} $disabled={disabled} className={joinClasses('tag-selector-input-container', elementProps?.inputContainer?.className)}>
             <TagInput
               ref={forwardedRef}
@@ -225,8 +222,8 @@ export const TagSelector = forwardRef<HTMLInputElement, TagSelectorProps & Inter
                     paddingBottom: 0,
                     ...elementProps.input?.style,
                   },
-                  onFocus: () => setIsFocused(true),
-                  onBlur: () => setIsFocused(false),
+                  onFocus: handleInputFocus,
+                  onBlur: handleInputBlur,
                   onKeyDown: handleKeyDown,
                 },
               }}
@@ -246,10 +243,41 @@ export const TagSelector = forwardRef<HTMLInputElement, TagSelectorProps & Inter
               ))}
             </TagsContainer>
           )}
-        </TagSelectorContainer>
+        </div>
       </ContainerWithLabel>
     );
   },
 );
+
+TagSelectorBase.displayName = 'TagSelectorBase';
+
+/** An input that lets users build a list of tags by typing and adding them one by one. */
+export const TagSelector = styled(TagSelectorBase).withConfig({
+  shouldForwardProp: shouldForwardProp([
+    'inputValidation',
+    'width',
+    'onAddTag',
+    'onRemoveTag',
+    'tags',
+    'maxTags',
+    'label',
+    'buttonLabel',
+    'forwardProps',
+    'elementProps',
+  ]),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<TagSelectorProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.tagSelector?.defaultProps,
+    defaultProps,
+  });
+
+  return {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(0.25),
+    ...getCustomStyles(theme.components?.tagSelector, resolvedProps, theme),
+  };
+});
 
 TagSelector.displayName = 'TagSelector';

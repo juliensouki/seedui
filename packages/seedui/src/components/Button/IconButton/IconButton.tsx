@@ -1,25 +1,8 @@
-import {
-  ForwardedRef,
-  forwardRef,
-  MouseEvent,
-  ReactNode,
-  useContext,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-} from 'react';
-import styled, { useTheme } from 'styled-components';
+import { forwardRef, MouseEvent, ReactNode, useContext, useImperativeHandle, useRef } from 'react';
+import styled from 'styled-components';
 
-import {
-  ButtonBaseProps,
-  ButtonCommon,
-  ButtonSizes,
-  defaultProps,
-  stylesMapBuilder,
-  customStylesBuilder,
-  isPresetColor,
-} from '../_common';
-import { InternalProps } from '../../../types/internal';
+import { ButtonBaseProps, ButtonSizes, defaultProps, getButtonColorStyles, getButtonCommonStyles } from '../_common';
+import { getCustomStyles, shouldForwardProp } from '../../../utils/custom-styles';
 import { getDefaultProps } from '../../../utils/props';
 import { SeedContextType } from '../../../types';
 
@@ -39,83 +22,79 @@ const mapSizeToAttributes: Record<ButtonSizes, { iconSize: number }> = {
   lg: { iconSize: 24 },
 };
 
-const IconButtonBase = styled(ButtonCommon)<{ size: ButtonSizes; $iconSize?: number }>((props) => {
-  const theme = props.theme;
-  const size = props.size;
-  const iconSize = props.$iconSize ?? mapSizeToAttributes[size].iconSize;
-  const isLight = theme.mode === 'light';
+const IconButtonBase = forwardRef<HTMLButtonElement, IconButtonProps>((props, forwardedRef) => {
+  const { customizations } = useContext<SeedContextType>(SeedContext);
+  const {
+    onClick,
+    variant: _variant,
+    color,
+    disabled,
+    size: _size,
+    iconSize: _iconSize,
+    children,
+    ...htmlAttributes
+  } = getDefaultProps<IconButtonProps>({
+    providedProps: props,
+    globalDefaultProps: customizations?.components?.iconButton?.defaultProps,
+    defaultProps: defaultProps as IconButtonProps,
+  });
 
-  return {
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    borderRadius: '100%',
-    padding: size === 'sm' ? theme.spacing(0.75) : size === 'md' ? theme.spacing(1) : theme.spacing(1.25),
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
-    '& svg': {
-      color: isLight ? theme.colors.neutral.white : theme.colors.neutral[100],
-      width: iconSize,
-      height: iconSize,
-    },
+  useImperativeHandle(forwardedRef, () => buttonRef.current as HTMLButtonElement);
+
+  const preventFocusOnClick = (event: MouseEvent<HTMLButtonElement>): void => {
+    if (onClick) {
+      onClick(event);
+    }
+
+    if (event.detail === 0) {
+      // This means that the click was triggered by a keyboard event. We want to keep the focus in that case.
+      return;
+    }
+    event.currentTarget.blur();
   };
+
+  return (
+    <button {...htmlAttributes} onClick={preventFocusOnClick} color={color} disabled={disabled} ref={buttonRef}>
+      {children}
+    </button>
+  );
 });
 
-const componentsMap = stylesMapBuilder(IconButtonBase);
-const customComponents = customStylesBuilder(IconButtonBase);
+IconButtonBase.displayName = 'IconButtonBase';
 
 /** A circular button designed for icon-only actions like edit, delete, or settings. */
-export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
-  (props: IconButtonProps & InternalProps, forwardedRef: ForwardedRef<HTMLButtonElement>) => {
-    const { customizations, colorService } = useContext<SeedContextType>(SeedContext);
-    const { mode } = useTheme();
-    const { onClick, variant, color, disabled, size, iconSize, className, children, ...restProps } = getDefaultProps<
-      IconButtonProps & InternalProps
-    >({
-      providedProps: props,
-      globalDefaultProps: customizations?.components?.iconButton?.defaultProps,
-      defaultProps: defaultProps as IconButtonProps,
-    });
+export const IconButton = styled(IconButtonBase).withConfig({
+  shouldForwardProp: shouldForwardProp(['variant', 'color', 'size', 'iconSize', 'isLoading']),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<IconButtonProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.iconButton?.defaultProps,
+    defaultProps: defaultProps as IconButtonProps,
+  });
+  const { variant, color, size } = resolvedProps;
+  const iconSize = resolvedProps.iconSize ?? mapSizeToAttributes[size].iconSize;
+  const isLight = theme.mode === 'light';
 
-    const buttonRef = useRef<HTMLButtonElement>(null);
+  return [
+    getButtonCommonStyles(theme),
+    {
+      alignItems: 'center',
+      justifyContent: 'center',
+      alignSelf: 'center',
+      borderRadius: '100%',
+      padding: size === 'sm' ? theme.spacing(0.75) : size === 'md' ? theme.spacing(1) : theme.spacing(1.25),
 
-    const isCustom = !isPresetColor(color);
-    const colorScale = useMemo(
-      () => (isCustom ? colorService.generateShades(color, mode === 'dark') : undefined),
-      [isCustom, color, mode, colorService],
-    );
-    const IconButtonComponent = isCustom ? customComponents[variant] : componentsMap[variant][color];
-
-    useImperativeHandle(forwardedRef, () => buttonRef.current as HTMLButtonElement);
-
-    const preventFocusOnClick = (event: MouseEvent<HTMLButtonElement>): void => {
-      if (onClick) {
-        onClick(event);
-      }
-
-      if (event.detail === 0) {
-        // This means that the click was triggered by a keyboard event. We want to keep the focus in that case.
-        return;
-      }
-      event.currentTarget.blur();
-    };
-
-    return (
-      <IconButtonComponent
-        {...restProps}
-        onClick={preventFocusOnClick}
-        color={color}
-        disabled={disabled}
-        size={size}
-        $iconSize={iconSize}
-        className={className}
-        $customizations={customizations.components?.iconButton}
-        {...(isCustom && { $colorScale: colorScale })}
-        ref={buttonRef}
-      >
-        {children}
-      </IconButtonComponent>
-    );
-  },
-);
+      '& svg': {
+        color: isLight ? theme.colors.neutral.white : theme.colors.neutral[100],
+        width: iconSize,
+        height: iconSize,
+      },
+    },
+    getButtonColorStyles(theme, variant, color),
+    getCustomStyles(theme.components?.iconButton, resolvedProps, theme),
+  ];
+});
 
 IconButton.displayName = 'IconButton';

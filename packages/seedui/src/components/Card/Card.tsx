@@ -1,9 +1,9 @@
 import { ForwardedRef, forwardRef, HTMLAttributes, ReactNode, useContext } from 'react';
 import styled from 'styled-components';
 
-import { InternalProps, StyledComponentsPrefix } from '../../types/internal';
+import { InternalProps } from '../../types/internal';
 import { joinClasses } from '../../utils/classes';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { getCustomStyles, shouldForwardProp } from '../../utils/custom-styles';
 import { getDefaultProps } from '../../utils/props';
 import { SeedContextType } from '../../types';
 import { SeedContext } from '../ThemeProvider/context';
@@ -35,53 +35,61 @@ const defaultProps: CardProps = {
 const resolvePadding = (padding: number | string): string =>
   typeof padding === 'number' ? `${padding}px` : padding;
 
-const CardDiv = applyCustomStyles(
-  styled.div<StyledComponentsPrefix<Required<Omit<CardProps, 'elementProps' | 'children'>>>>(({ theme, $variant, $padding }) => {
-    const isLight = theme.mode === 'light';
-    const isOutlined = $variant === 'outlined';
-    const borderColor = isLight ? theme.colors.neutral[200] : theme.colors.neutral[400];
+type CardBaseProps = CardProps & InternalProps & Pick<HTMLAttributes<HTMLDivElement>, 'style'>;
 
-    return {
-      display: 'block',
-      width: 'fit-content',
-      padding: resolvePadding($padding),
-      backgroundColor: isLight ? theme.colors.neutral.white : theme.colors.neutral[200],
-      borderRadius: theme.borderRadius(3),
-      boxShadow: isOutlined ? 'none' : theme.boxShadow[1],
-      border: isOutlined ? `1px solid ${borderColor}` : 'none',
-    };
-  }),
-);
-
-/** A container that visually groups content with either a subtle elevation or a border. */
-export const Card = forwardRef<HTMLDivElement, CardProps & InternalProps>(
+const CardBase = forwardRef<HTMLDivElement, CardBaseProps>(
   (props, forwardedRef: ForwardedRef<HTMLDivElement>) => {
     const { customizations } = useContext<SeedContextType>(SeedContext);
     const {
-      variant,
-      padding,
       className,
+      style,
       elementProps: { rootDiv: rootDivHTMLAttributes } = {},
       children,
-    } = getDefaultProps<CardProps & InternalProps>({
+    } = getDefaultProps<CardBaseProps>({
       providedProps: props,
       globalDefaultProps: customizations?.components?.card?.defaultProps,
       defaultProps,
     });
 
     return (
-      <CardDiv
+      <div
         {...rootDivHTMLAttributes}
-        $variant={variant}
-        $padding={padding}
-        $customizations={customizations.components?.card}
         className={joinClasses(className, rootDivHTMLAttributes?.className)}
+        style={{ ...rootDivHTMLAttributes?.style, ...style }}
         ref={forwardedRef}
       >
         {children}
-      </CardDiv>
+      </div>
     );
   },
 );
+
+CardBase.displayName = 'CardBase';
+
+/** A container that visually groups content with either a subtle elevation or a border. */
+export const Card = styled(CardBase).withConfig({
+  shouldForwardProp: shouldForwardProp(['variant', 'padding', 'elementProps']),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<CardProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.card?.defaultProps,
+    defaultProps,
+  });
+  const { variant, padding } = resolvedProps;
+  const isLight = theme.mode === 'light';
+  const isOutlined = variant === 'outlined';
+  const borderColor = isLight ? theme.colors.neutral[200] : theme.colors.neutral[400];
+
+  return {
+    display: 'block',
+    width: 'fit-content',
+    padding: resolvePadding(padding),
+    backgroundColor: isLight ? theme.colors.neutral.white : theme.colors.neutral[200],
+    borderRadius: theme.borderRadius(3),
+    boxShadow: isOutlined ? 'none' : theme.boxShadow[1],
+    border: isOutlined ? `1px solid ${borderColor}` : 'none',
+    ...getCustomStyles(theme.components?.card, resolvedProps, theme),
+  };
+});
 
 Card.displayName = 'Card';

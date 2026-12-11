@@ -40,7 +40,7 @@ export const ThemeProvider: FunctionComponent<ThemeProviderProps> = ({
   }, [mode, customTheme]);
 
   return (
-    <SCThemeProvider theme={{ ...theme, mode: currentMode }}>
+    <SCThemeProvider theme={{ ...theme, mode: currentMode, components: customTheme?.components }}>
       <SeedContext.Provider value={{ customizations: { components: customTheme?.components }, colorService }}>
         {children}
       </SeedContext.Provider>{' '}

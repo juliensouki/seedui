@@ -24,7 +24,7 @@ import styled from 'styled-components';
 
 import { MenuItem, SelectOption } from './MenuItem';
 import { SelectActiveItemStyle, optionIconStyles } from './shared';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { applyCustomStyles, getCustomStyles, shouldForwardProp } from '../../utils/custom-styles';
 import { joinClasses } from '../../utils/classes';
 import { getFocusRingBoxShadow } from '../../utils/focus-ring';
 import { getDefaultProps } from '../../utils/props';
@@ -87,15 +87,6 @@ const defaultProps: SelectProps = {
     menuItemIcon: {},
   },
 };
-
-const SelectDiv = applyCustomStyles(
-  styled.div<{ $width?: string | number }>(({ $width }) => ({
-    position: 'relative',
-    display: 'flex',
-    flexDirection: 'column',
-    width: typeof $width === 'number' ? `${$width}px` : $width,
-  })),
-);
 
 const SelectContainer = applyCustomStyles(
   styled.div<{ $isFocused: boolean; $disabled?: boolean }>(({ theme, $isFocused, $disabled }) => {
@@ -234,8 +225,9 @@ const SelectMenu = styled.div<{ $menuHeight: string | number }>(({ theme, $menuH
   },
 }));
 
-/** A dropdown selector for picking a single option from a list, with keyboard navigation and search. */
-export const Select = forwardRef<HTMLDivElement, SelectProps & InternalProps>(
+type SelectBaseProps = SelectProps & InternalProps & { style?: CSSProperties };
+
+const SelectBase = forwardRef<HTMLDivElement, SelectBaseProps>(
   (props, forwardedRef: ForwardedRef<HTMLDivElement>) => {
     const { customizations } = useContext<SeedContextType>(SeedContext);
     const {
@@ -244,7 +236,6 @@ export const Select = forwardRef<HTMLDivElement, SelectProps & InternalProps>(
       label: { text: label, className: labelClassName, style: labelStyle } = {},
       onChange,
       placeholder,
-      width,
       menuHeight,
       noOptionMessage,
       inputProps,
@@ -258,7 +249,9 @@ export const Select = forwardRef<HTMLDivElement, SelectProps & InternalProps>(
         menuItem: menuItemHTMLAttributes,
         menuItemIcon: menuItemIconHTMLAttributes,
       },
-    } = getDefaultProps<SelectProps & InternalProps>({
+      className,
+      style,
+    } = getDefaultProps<SelectBaseProps>({
       providedProps: props,
       defaultProps,
       globalDefaultProps: customizations?.components?.select?.defaultProps,
@@ -394,13 +387,12 @@ export const Select = forwardRef<HTMLDivElement, SelectProps & InternalProps>(
     };
 
     return (
-      <SelectDiv
+      <div
         {...rootHTMLAttributes}
         ref={containerRef}
         onMouseDown={handleContainerMouseDown}
-        $width={width}
-        $customizations={customizations.components?.select}
-        className={joinClasses('select-root', rootHTMLAttributes?.className)}
+        className={joinClasses('select-root', rootHTMLAttributes?.className, className)}
+        style={{ ...rootHTMLAttributes?.style, ...style }}
       >
         {label && (
           <Text variant="caption" className={labelClassName} style={{ marginBottom: 4, ...labelStyle }}>
@@ -482,7 +474,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps & InternalProps>(
                     isActive={value === option.value && option.value !== null}
                     handleItemClick={handleItemClick}
                     selectUniqueId={uniqueId}
-                    onHover={(i: number) => setActiveItemInMenu(i)}
+                    onHover={setActiveItemInMenu}
                     activeItemStyle={activeItemStyle}
                     htmlAttributes={menuItemHTMLAttributes}
                     iconHtmlAttributes={menuItemIconHTMLAttributes}
@@ -493,8 +485,43 @@ export const Select = forwardRef<HTMLDivElement, SelectProps & InternalProps>(
             document.body,
           )}
         </SelectContainer>
-      </SelectDiv>
+      </div>
     );
   });
+
+SelectBase.displayName = 'SelectBase';
+
+/** A dropdown selector for picking a single option from a list, with keyboard navigation and search. */
+export const Select = styled(SelectBase).withConfig({
+  shouldForwardProp: shouldForwardProp([
+    'options',
+    'onChange',
+    'value',
+    'placeholder',
+    'label',
+    'width',
+    'menuHeight',
+    'noOptionMessage',
+    'inputProps',
+    'activeItemStyle',
+    'disabled',
+    'elementProps',
+  ]),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<SelectProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.select?.defaultProps,
+    defaultProps,
+  });
+  const { width } = resolvedProps;
+
+  return {
+    position: 'relative',
+    display: 'flex',
+    flexDirection: 'column',
+    width: typeof width === 'number' ? `${width}px` : width,
+    ...getCustomStyles(theme.components?.select, resolvedProps, theme),
+  };
+});
 
 Select.displayName = 'Select';
