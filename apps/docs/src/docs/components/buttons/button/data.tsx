@@ -30,6 +30,12 @@ export const buttonDoc: ComponentDoc = {
     { name: 'size', type: "'sm' | 'md' | 'lg'", default: "'md'", description: 'Button size.' },
     { name: 'disabled', type: 'boolean', default: 'false', description: 'Disables the button.' },
     { name: 'isLoading', type: 'boolean', default: 'false', description: 'Shows a loading spinner.' },
+    {
+      name: 'loaderColor',
+      type: 'string',
+      default: '—',
+      description: "Spinner color while loading. Defaults to the button's text color.",
+    },
     { name: 'type', type: "'button' | 'reset' | 'submit'", default: "'button'", description: 'HTML button type.' },
     { name: 'onClick', type: 'MouseEventHandler', default: '—', description: 'Click handler.' },
   ],
@@ -65,7 +71,10 @@ export const buttonDoc: ComponentDoc = {
 <Button size="lg">Large</Button>`,
     },
     {
-      code: `<Button isLoading>Submitting...</Button>`,
+      layout: { display: 'flex', gap: 8, flexWrap: 'wrap' },
+      code: `<Button isLoading>Submitting...</Button>
+<Button color="neutral" isLoading>Saving...</Button>
+<Button color="#10B981" variant="transparent" isLoading>Syncing...</Button>`,
     },
     {
       layout: { display: 'flex', gap: 8 },

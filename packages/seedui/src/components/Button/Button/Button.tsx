@@ -31,6 +31,8 @@ import { Loader } from '../../_internal/Loader/Loader';
 export interface ButtonProps extends ButtonBaseProps {
   /** Button label or content. */
   children?: ReactNode;
+  /** Spinner color while `isLoading`. Defaults to the button's text color. */
+  loaderColor?: string;
 }
 
 const getButtonStyles = (
@@ -86,7 +88,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (props: ButtonProps & InternalProps, forwardedRef: ForwardedRef<HTMLButtonElement>) => {
     const { customizations, colorService } = useContext<SeedContextType>(SeedContext);
     const { mode } = useTheme();
-    const { onClick, variant, color, disabled, size, type, isLoading, className, children, ...restProps } =
+    const { onClick, variant, color, disabled, size, type, isLoading, loaderColor, className, children, ...restProps } =
       getDefaultProps<ButtonProps & InternalProps>({
         providedProps: props,
         globalDefaultProps: customizations?.components?.button?.defaultProps,
@@ -94,21 +96,21 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       });
 
     const innerRef = useRef<HTMLButtonElement>(null);
-    const [buttonSize, setButtonSize] = useState<{
-      width?: number;
-      height?: number;
-    }>({});
-    const hasMeasured = buttonSize.width !== undefined && buttonSize.height !== undefined;
-    const showLoader = isLoading && hasMeasured;
+    const [lockedSize, setLockedSize] = useState<{ width: number; height: number } | null>(null);
+    const showLoader = isLoading && lockedSize !== null;
 
     useImperativeHandle(forwardedRef, () => innerRef.current as HTMLButtonElement);
 
+    // Measure when loading starts, not on mount, so late font loads are taken into account.
+    // offsetWidth/offsetHeight ignore the :active scale transform.
     useLayoutEffect(() => {
-      if (innerRef.current && !showLoader) {
-        const { width, height } = innerRef.current.getBoundingClientRect();
-        setButtonSize({ width, height });
+      if (!isLoading || !innerRef.current) {
+        setLockedSize(null);
+        return;
       }
-    }, [showLoader, children]);
+      const { offsetWidth, offsetHeight } = innerRef.current;
+      setLockedSize({ width: offsetWidth, height: offsetHeight });
+    }, [isLoading]);
 
     const preventFocusOnClick = (event: MouseEvent<HTMLButtonElement>): void => {
       if (onClick && !isLoading) {
@@ -143,16 +145,16 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         // lock dimensions when loading, merge with user-provided style
         style={{
           ...restProps?.style,
-          ...(showLoader
+          ...(showLoader && lockedSize
             ? {
-              width: `${buttonSize.width}px`,
-              height: `${buttonSize.height}px`,
+              width: `${lockedSize.width}px`,
+              height: `${lockedSize.height}px`,
             }
             : undefined),
         }}
       >
         {showLoader ? (
-          <Loader size={size} color={color === 'primary' && variant === 'filled' ? 'white' : undefined} />
+          <Loader size={size} color={loaderColor} />
         ) : (
           children
         )}
