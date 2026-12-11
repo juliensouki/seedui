@@ -5,6 +5,7 @@ export type LoaderSize = Exclude<Sizes, 'xs' | 'xl'>;
 
 export interface LoaderProps {
   size?: LoaderSize;
+  /** Defaults to the surrounding text color. */
   color?: string;
 }
 
@@ -25,7 +26,7 @@ const LoaderWrapper = styled.div<{ $size: number; $width: number; $color?: strin
   padding: ${({ $width }) => `${$width}px;`}
   aspect-ratio: 1;
   border-radius: 50%;
-  background: ${({ $color, theme }) => `${$color || theme.colors.primary[600]};`}
+  background: ${({ $color }) => `${$color || 'currentColor'};`}
   --_m: conic-gradient(#0000 10%, #000), linear-gradient(#000 0 0) content-box;
   -webkit-mask: var(--_m);
   mask: var(--_m);
