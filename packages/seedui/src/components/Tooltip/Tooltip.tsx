@@ -1,4 +1,5 @@
 import {
+  CSSProperties,
   FocusEventHandler,
   ForwardedRef,
   forwardRef,
@@ -20,7 +21,7 @@ import { Text, TextPropsAndAttributes } from '../Text';
 import { SeedContextType, Theme } from '../../types';
 import { InternalProps, StyledComponentsPrefix } from '../../types/internal';
 import { joinClasses } from '../../utils/classes';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { applyCustomStyles, omitFromDom } from '../../utils/custom-styles';
 import { getDefaultProps } from '../../utils/props';
 import { SeedContext } from '../ThemeProvider/context';
 
@@ -99,11 +100,6 @@ const TooltipSpan = applyCustomStyles(
 
 const ChildrenWrapper = styled.div({});
 
-const MainDiv = styled.div(() => ({
-  position: 'relative',
-  display: 'inline-block',
-}));
-
 const TooltipText = styled(Text)(() => ({
   wordBreak: 'break-word',
 
@@ -113,8 +109,9 @@ const TooltipText = styled(Text)(() => ({
   },
 }));
 
-/** A small text popup that appears on hover, positioned relative to its trigger element. */
-export const Tooltip = forwardRef<HTMLDivElement, TooltipProps & InternalProps>(
+type TooltipBaseProps = TooltipProps & InternalProps & { style?: CSSProperties };
+
+const TooltipBase = forwardRef<HTMLDivElement, TooltipBaseProps>(
   (props, forwardedRef: ForwardedRef<HTMLDivElement>) => {
     const { customizations } = useContext<SeedContextType>(SeedContext);
     const {
@@ -127,9 +124,10 @@ export const Tooltip = forwardRef<HTMLDivElement, TooltipProps & InternalProps>(
         tooltip: tooltipHTMLAttributes,
       },
       className,
+      style,
       forwardProps: { text: textProps },
       children,
-    } = getDefaultProps<TooltipProps & InternalProps>({
+    } = getDefaultProps<TooltipBaseProps>({
       providedProps: props,
       globalDefaultProps: customizations?.components?.tooltip?.defaultProps,
       defaultProps,
@@ -210,7 +208,7 @@ export const Tooltip = forwardRef<HTMLDivElement, TooltipProps & InternalProps>(
         $visible={isVisible}
         $padding={padding}
         $customizations={customizations.components?.tooltip}
-        className={joinClasses('tooltip-content', `tooltip-${direction}`, className, tooltipHTMLAttributes?.className)}
+        className={joinClasses('tooltip-content', `tooltip-${direction}`, tooltipHTMLAttributes?.className)}
       >
         <TooltipText variant="caption" {...textProps}>
           {text}
@@ -219,7 +217,12 @@ export const Tooltip = forwardRef<HTMLDivElement, TooltipProps & InternalProps>(
     );
 
     return (
-      <MainDiv ref={forwardedRef} className={joinClasses('tooltip-root', rootHTMLAttributes?.className)} {...rootHTMLAttributes}>
+      <div
+        {...rootHTMLAttributes}
+        ref={forwardedRef}
+        className={joinClasses('tooltip-root', rootHTMLAttributes?.className, className)}
+        style={{ ...rootHTMLAttributes?.style, ...style }}
+      >
         <ChildrenWrapper
           {...triggerHTMLAttributes}
           ref={childrenContainerRef}
@@ -232,9 +235,19 @@ export const Tooltip = forwardRef<HTMLDivElement, TooltipProps & InternalProps>(
           {children}
         </ChildrenWrapper>
         {typeof document !== 'undefined' && createPortal(tooltip, document.body)}
-      </MainDiv>
+      </div>
     );
   },
 );
+
+TooltipBase.displayName = 'TooltipBase';
+
+/** A small text popup that appears on hover, positioned relative to its trigger element. */
+export const Tooltip = styled(TooltipBase).withConfig({
+  shouldForwardProp: omitFromDom(['text', 'direction', 'padding', 'elementProps', 'forwardProps']),
+})({
+  position: 'relative',
+  display: 'inline-block',
+});
 
 Tooltip.displayName = 'Tooltip';

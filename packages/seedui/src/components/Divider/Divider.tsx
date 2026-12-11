@@ -1,10 +1,7 @@
-import { ForwardedRef, forwardRef, HTMLAttributes, useContext } from 'react';
+import { ForwardedRef, forwardRef, HTMLAttributes } from 'react';
 import styled from 'styled-components';
 
-import { SeedContextType } from '../../types';
-import { SeedContext } from '../ThemeProvider/context';
-import { applyCustomStyles } from '../../utils/custom-styles';
-import { StyledComponentsPrefix } from '../../types/internal';
+import { getCustomStyles, omitFromDom } from '../../utils/custom-styles';
 
 export interface DividerProps {
   /** Displays a vertical separator */
@@ -18,37 +15,6 @@ export interface DividerProps {
   /** Spacing between the text and the separators. Defaults to 12px. */
   childrenSpacing?: number;
 }
-
-const NoTextDivider = applyCustomStyles(
-  styled.div<StyledComponentsPrefix<{
-    vertical: boolean;
-    width?: number | string;
-    height?: number | string;
-    spacing: number;
-  }>>(({ theme, $vertical, $width, $height, $spacing }) => ({
-    backgroundColor: theme.mode === 'light' ? theme.colors.neutral[300] : theme.colors.neutral[400],
-    width: $vertical ? 1 : $width || '100%',
-    height: $vertical ? $height || '100%' : 1,
-    margin: $vertical ? `0 ${$spacing}px` : `${$spacing}px 0`,
-  })),
-);
-
-const DividerContainer = applyCustomStyles(
-  styled.div<StyledComponentsPrefix<{
-    vertical: boolean;
-    width?: number | string;
-    height?: number | string;
-    spacing: number;
-  }>>(({ $vertical, $width, $height, $spacing }) => ({
-    display: 'flex',
-    flexDirection: $vertical ? 'column' : 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: $vertical ? 'fit-content' : $width || '100%',
-    height: $vertical ? $height || '100%' : 'auto',
-    margin: $vertical ? `0 ${$spacing}px` : `${$spacing}px 0`,
-  })),
-);
 
 const Line = styled.div<{ $vertical: boolean }>(({ theme, $vertical }) => ({
   backgroundColor: theme.mode === 'light' ? theme.colors.neutral[300] : theme.colors.neutral[400],
@@ -73,48 +39,57 @@ const ChildrenContainer = styled.div<{
   },
 }));
 
-/** Displays a separator. Can be either horizontal (default) or vertical. Can also have text in the middle. */
-export const Divider = forwardRef<HTMLDivElement, DividerProps & HTMLAttributes<HTMLDivElement>>(
+const DividerBase = forwardRef<HTMLDivElement, DividerProps & HTMLAttributes<HTMLDivElement>>(
   (
-    { vertical = false, children, width, height, spacing = 15, childrenSpacing = 12, ...divProps },
+    { vertical = false, children, width: _width, height: _height, spacing: _spacing, childrenSpacing = 12, ...divProps },
     forwardedRef: ForwardedRef<HTMLDivElement>,
   ) => {
-    const { customizations } = useContext<SeedContextType>(SeedContext);
-
     if (!children) {
-      return (
-        <NoTextDivider
-          ref={forwardedRef}
-          $vertical={vertical}
-          $width={width}
-          $height={height}
-          $spacing={spacing}
-          $customizations={customizations.components?.divider}
-          data-testid="divider-no-children"
-          {...divProps}
-        />
-      );
+      return <div ref={forwardedRef} data-testid="divider-no-children" {...divProps} />;
     }
 
     return (
-      <DividerContainer
-        ref={forwardedRef}
-        $vertical={vertical}
-        $width={width}
-        $height={height}
-        $spacing={spacing}
-        $customizations={customizations.components?.divider}
-        data-testid="divider-with-children-main-container"
-        {...divProps}
-      >
+      <div ref={forwardedRef} data-testid="divider-with-children-main-container" {...divProps}>
         <Line $vertical={vertical} data-testid="left-divider" />
         <ChildrenContainer $vertical={vertical} $childrenSpacing={childrenSpacing}>
           {children}
         </ChildrenContainer>
         <Line $vertical={vertical} data-testid="right-divider" />
-      </DividerContainer>
+      </div>
     );
   },
 );
+
+DividerBase.displayName = 'DividerBase';
+
+/** Displays a separator. Can be either horizontal (default) or vertical. Can also have text in the middle. */
+export const Divider = styled(DividerBase).withConfig({
+  shouldForwardProp: omitFromDom(['vertical', 'width', 'height', 'spacing', 'childrenSpacing']),
+})(({ theme, ...props }) => {
+  const { vertical = false, width, height, spacing = 15, children } = props;
+  const resolvedProps = { ...props, vertical, spacing };
+  const margin = vertical ? `0 ${spacing}px` : `${spacing}px 0`;
+
+  if (!children) {
+    return {
+      backgroundColor: theme.mode === 'light' ? theme.colors.neutral[300] : theme.colors.neutral[400],
+      width: vertical ? 1 : width || '100%',
+      height: vertical ? height || '100%' : 1,
+      margin,
+      ...getCustomStyles(theme.components?.divider, resolvedProps, theme),
+    };
+  }
+
+  return {
+    display: 'flex',
+    flexDirection: vertical ? 'column' : 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: vertical ? 'fit-content' : width || '100%',
+    height: vertical ? height || '100%' : 'auto',
+    margin,
+    ...getCustomStyles(theme.components?.divider, resolvedProps, theme),
+  };
+});
 
 Divider.displayName = 'Divider';

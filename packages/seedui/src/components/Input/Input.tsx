@@ -14,7 +14,7 @@ import { TextPropsAndAttributes } from '../Text';
 import { ContainerWithLabel } from '../_internal/ContainerWithLabel';
 import { InternalProps, StyledComponentsPrefix } from '../../types/internal';
 import { joinClasses } from '../../utils/classes';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { getCustomStyles, omitFromDom } from '../../utils/custom-styles';
 import { getFocusRingBoxShadow } from '../../utils/focus-ring';
 import { getDefaultProps } from '../../utils/props';
 import { SeedContextType } from '../../types';
@@ -134,72 +134,6 @@ const ValidationIcon = styled.div(({ theme }) => ({
   },
 }));
 
-const InputElement = applyCustomStyles(
-  styled.input<StyledComponentsPrefix<{ iconPlacement?: InputIconPlacement; isValidated: boolean }>>(({ theme, $iconPlacement, $isValidated }) => {
-    const isLight = theme.mode === 'light';
-    const rightPadding = $isValidated ? theme.spacing(4) : theme.spacing(1.5);
-
-    return {
-      width: '100%',
-      padding: `${theme.spacing(1.5)}px ${rightPadding}px ${theme.spacing(1.5)}px ${theme.spacing(1.5)}px`,
-
-      borderTopRightRadius: $iconPlacement === 'right' ? 0 : 'inherit',
-      borderBottomRightRadius: $iconPlacement === 'right' ? 0 : 'inherit',
-      borderTopLeftRadius: $iconPlacement === 'left' ? 0 : 'inherit',
-      borderBottomLeftRadius: $iconPlacement === 'left' ? 0 : 'inherit',
-      border: `1px solid ${isLight ? theme.colors.neutral[300] : theme.colors.neutral[600]}`,
-
-      backgroundColor: isLight ? theme.colors.neutral.white : theme.colors.neutral[300],
-      color: isLight ? theme.colors.neutral.black : theme.colors.neutral.white,
-
-      fontFamily: theme.typography.p.fontFamily,
-      fontSize: theme.typography.p.fontSize,
-
-      '&::placeholder': {
-        color: isLight ? theme.colors.neutral[400] : theme.colors.neutral[600],
-      },
-
-      '&:hover': {
-        borderColor: isLight ? theme.colors.neutral[500] : theme.colors.neutral[800],
-
-        [`& + ${IconContainer}`]: {
-          backgroundColor: isLight ? theme.colors.neutral[500] : theme.colors.neutral[800],
-        },
-      },
-
-      '&:focus': {
-        outline: 'none',
-        borderColor: theme.colors.primary.default,
-        [`& + ${IconContainer}`]: {
-          backgroundColor: theme.colors.primary.default,
-
-          '& > svg': {
-            color: theme.colors.neutral.white,
-          },
-        },
-      },
-
-      '&:disabled': {
-        backgroundColor: isLight ? theme.colors.neutral[100] : theme.colors.neutral[300],
-        borderColor: isLight ? theme.colors.neutral[200] : theme.colors.neutral[400],
-        color: isLight ? theme.colors.neutral[400] : theme.colors.neutral[500],
-
-        '&::placeholder': {
-          color: isLight ? theme.colors.neutral[300] : theme.colors.neutral[500],
-        },
-
-        [`& + ${IconContainer}`]: {
-          backgroundColor: isLight ? theme.colors.neutral[200] : theme.colors.neutral[400],
-
-          '& > svg': {
-            color: theme.colors.neutral[400],
-          },
-        },
-      },
-    };
-  }),
-);
-
 const InputContainer = styled.div<StyledComponentsPrefix<{ iconPlacement: InputIconPlacement }>>(
   ({ theme, $iconPlacement }) => ({
     position: 'relative',
@@ -214,8 +148,9 @@ const InputContainer = styled.div<StyledComponentsPrefix<{ iconPlacement: InputI
   }),
 );
 
-/** A text input field with optional label, icon, and real-time validation indicator. */
-export const Input = forwardRef<HTMLInputElement, InputProps & InternalProps>(
+type InputBaseProps = InputProps & InternalProps & Pick<HTMLAttributes<HTMLInputElement>, 'style'>;
+
+const InputBase = forwardRef<HTMLInputElement, InputBaseProps>(
   (props, forwardedRef: ForwardedRef<HTMLInputElement>) => {
     const { customizations } = useContext<SeedContextType>(SeedContext);
     const {
@@ -230,8 +165,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps & InternalProps>(
       elementProps,
       type,
       className,
+      style,
       inputValidation,
-    } = getDefaultProps<InputProps & InternalProps>({
+    } = getDefaultProps<InputBaseProps>({
       providedProps: props,
       globalDefaultProps: customizations?.components?.input?.defaultProps,
       defaultProps,
@@ -248,7 +184,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps & InternalProps>(
     return (
       <ContainerWithLabel label={label} forwardProps={forwardProps} elementProps={elementProps} width={width} className="input-root">
         <InputContainer {...elementProps.container} $iconPlacement={iconPlacement} className={joinClasses('input-container', elementProps?.container?.className)}>
-          <InputElement
+          <input
             {...elementProps.input}
             ref={forwardedRef}
             disabled={disabled}
@@ -257,9 +193,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps & InternalProps>(
             onChange={onChange}
             placeholder={placeholder}
             className={joinClasses('input-field', className, elementProps?.input?.className)}
-            $iconPlacement={icon ? iconPlacement : undefined}
-            $isValidated={isValidated}
-            $customizations={customizations.components?.input}
+            style={style ? { ...elementProps.input?.style, ...style } : elementProps.input?.style}
+            data-validated={isValidated ? '' : undefined}
           />
           {icon && (
             <IconContainer {...elementProps.iconContainer} $placement={iconPlacement} className={joinClasses('input-icon-container', elementProps?.iconContainer?.className)}>
@@ -280,5 +215,84 @@ export const Input = forwardRef<HTMLInputElement, InputProps & InternalProps>(
     );
   },
 );
+
+InputBase.displayName = 'InputBase';
+
+/** A text input field with optional label, icon, and real-time validation indicator. */
+export const Input = styled(InputBase).withConfig({
+  shouldForwardProp: omitFromDom(['label', 'inputValidation', 'inputIcon', 'width', 'forwardProps', 'elementProps']),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<InputProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.input?.defaultProps,
+    defaultProps,
+  });
+  const iconPlacement = resolvedProps.inputIcon?.icon ? resolvedProps.inputIcon.placement ?? 'left' : undefined;
+  const isLight = theme.mode === 'light';
+
+  return {
+    width: '100%',
+    padding: `${theme.spacing(1.5)}px`,
+
+    borderTopRightRadius: iconPlacement === 'right' ? 0 : 'inherit',
+    borderBottomRightRadius: iconPlacement === 'right' ? 0 : 'inherit',
+    borderTopLeftRadius: iconPlacement === 'left' ? 0 : 'inherit',
+    borderBottomLeftRadius: iconPlacement === 'left' ? 0 : 'inherit',
+    border: `1px solid ${isLight ? theme.colors.neutral[300] : theme.colors.neutral[600]}`,
+
+    backgroundColor: isLight ? theme.colors.neutral.white : theme.colors.neutral[300],
+    color: isLight ? theme.colors.neutral.black : theme.colors.neutral.white,
+
+    fontFamily: theme.typography.p.fontFamily,
+    fontSize: theme.typography.p.fontSize,
+
+    '&[data-validated]': {
+      paddingRight: theme.spacing(4),
+    },
+
+    '&::placeholder': {
+      color: isLight ? theme.colors.neutral[400] : theme.colors.neutral[600],
+    },
+
+    '&:hover': {
+      borderColor: isLight ? theme.colors.neutral[500] : theme.colors.neutral[800],
+
+      [`& + ${IconContainer}`]: {
+        backgroundColor: isLight ? theme.colors.neutral[500] : theme.colors.neutral[800],
+      },
+    },
+
+    '&:focus': {
+      outline: 'none',
+      borderColor: theme.colors.primary.default,
+      [`& + ${IconContainer}`]: {
+        backgroundColor: theme.colors.primary.default,
+
+        '& > svg': {
+          color: theme.colors.neutral.white,
+        },
+      },
+    },
+
+    '&:disabled': {
+      backgroundColor: isLight ? theme.colors.neutral[100] : theme.colors.neutral[300],
+      borderColor: isLight ? theme.colors.neutral[200] : theme.colors.neutral[400],
+      color: isLight ? theme.colors.neutral[400] : theme.colors.neutral[500],
+
+      '&::placeholder': {
+        color: isLight ? theme.colors.neutral[300] : theme.colors.neutral[500],
+      },
+
+      [`& + ${IconContainer}`]: {
+        backgroundColor: isLight ? theme.colors.neutral[200] : theme.colors.neutral[400],
+
+        '& > svg': {
+          color: theme.colors.neutral[400],
+        },
+      },
+    },
+    ...getCustomStyles(theme.components?.input, resolvedProps, theme),
+  };
+});
 
 Input.displayName = 'Input';

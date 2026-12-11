@@ -4,7 +4,7 @@ import styled from 'styled-components';
 import { SeedContextType, SemanticColors, Sizes } from '../../types';
 import { InternalProps } from '../../types/internal';
 import { joinClasses } from '../../utils/classes';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { getCustomStyles, omitFromDom } from '../../utils/custom-styles';
 import { getDefaultProps } from '../../utils/props';
 import { SeedContext } from '../ThemeProvider/context';
 import { Text } from '../Text';
@@ -67,29 +67,6 @@ const getInitials = (name: string): string => {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
-const AvatarRoot = applyCustomStyles(
-  styled.div<Required<Pick<AvatarProps, 'size' | 'color'>>>((props) => {
-    const theme = props.theme;
-    const color = props.color;
-    const size = resolveSize(props.size);
-
-    return {
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      width: size,
-      height: size,
-      borderRadius: theme.borderRadius('full'),
-      backgroundColor: theme.colors[color][300],
-      color: theme.colors[color][800],
-      overflow: 'hidden',
-      flexShrink: 0,
-      userSelect: 'none',
-      boxSizing: 'border-box',
-    };
-  }),
-);
-
 const AvatarImage = styled.img({
   width: '100%',
   height: '100%',
@@ -106,8 +83,9 @@ const AvatarInitials = styled(Text)({
   },
 });
 
-/** Displays a user avatar as an image, initials derived from a name, or a generic person icon. */
-export const Avatar = forwardRef<HTMLDivElement, AvatarProps & InternalProps>(
+type AvatarBaseProps = AvatarProps & InternalProps & Pick<HTMLAttributes<HTMLDivElement>, 'style'>;
+
+const AvatarBase = forwardRef<HTMLDivElement, AvatarBaseProps>(
   (props, forwardedRef: ForwardedRef<HTMLDivElement>) => {
     const { customizations } = useContext<SeedContextType>(SeedContext);
     const {
@@ -115,23 +93,21 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps & InternalProps>(
       alt,
       name,
       size,
-      color,
       elementProps: { root: rootHTMLAttributes, image: imageHTMLAttributes } = {},
       className,
-    } = getDefaultProps<AvatarProps & InternalProps>({
+      style,
+    } = getDefaultProps<AvatarBaseProps>({
       providedProps: props,
       globalDefaultProps: customizations?.components?.avatar?.defaultProps,
       defaultProps,
     });
 
     return (
-      <AvatarRoot
+      <div
         {...rootHTMLAttributes}
-        size={size}
-        color={color}
         ref={forwardedRef}
         className={joinClasses('avatar-root', className, rootHTMLAttributes?.className)}
-        $customizations={customizations.components?.avatar}
+        style={{ ...rootHTMLAttributes?.style, ...style }}
       >
         {src ? (
           <AvatarImage src={src} alt={alt ?? name ?? 'avatar'} className={joinClasses('avatar-image', imageHTMLAttributes?.className)} {...imageHTMLAttributes} />
@@ -147,9 +123,40 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps & InternalProps>(
             <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
           </svg>
         )}
-      </AvatarRoot>
+      </div>
     );
   },
 );
+
+AvatarBase.displayName = 'AvatarBase';
+
+/** Displays a user avatar as an image, initials derived from a name, or a generic person icon. */
+export const Avatar = styled(AvatarBase).withConfig({
+  shouldForwardProp: omitFromDom(['src', 'alt', 'name', 'size', 'color', 'elementProps']),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<AvatarProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.avatar?.defaultProps,
+    defaultProps,
+  });
+  const { color } = resolvedProps;
+  const size = resolveSize(resolvedProps.size);
+
+  return {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: size,
+    height: size,
+    borderRadius: theme.borderRadius('full'),
+    backgroundColor: theme.colors[color][300],
+    color: theme.colors[color][800],
+    overflow: 'hidden',
+    flexShrink: 0,
+    userSelect: 'none',
+    boxSizing: 'border-box',
+    ...getCustomStyles(theme.components?.avatar, resolvedProps, theme),
+  };
+});
 
 Avatar.displayName = 'Avatar';

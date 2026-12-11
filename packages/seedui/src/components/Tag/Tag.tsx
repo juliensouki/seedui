@@ -6,7 +6,7 @@ import { SeedContextType, SemanticColors, Sizes, Theme } from '../../types';
 import { Text, TextPropsAndAttributes } from '../Text';
 import { InternalProps } from '../../types/internal';
 import { joinClasses } from '../../utils/classes';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { getCustomStyles, omitFromDom } from '../../utils/custom-styles';
 import { getDefaultProps } from '../../utils/props';
 import { SeedContext } from '../ThemeProvider/context';
 import { IconButton } from '../Button';
@@ -77,30 +77,6 @@ const getTagColors = (theme: Theme, color: TagColor) => {
 const getRemoveButtonColor = (theme: Theme, color: TagColor) =>
   theme.mode === 'dark' && color === 'neutral' ? theme.colors.neutral[500] : theme.colors[color][300];
 
-const TagDiv = applyCustomStyles(
-  styled.div<{ color: TagColor; size: TagSize; $removable: boolean }>((props) => {
-    const theme = props.theme;
-    const { paddingY, paddingX, removableHeight, removablePaddingRight } = mapSizeToAttributes[props.size];
-
-    return {
-      display: 'flex',
-      gap: theme.spacing(0.75),
-      alignItems: 'center',
-      width: 'max-content',
-      boxSizing: 'border-box',
-      ...getTagColors(theme, props.color),
-      padding: `${theme.spacing(paddingY)}px ${theme.spacing(paddingX)}px`,
-      // Removable tags get a fixed height, to fit the remove button; otherwise the text sets it.
-      ...(props.$removable && {
-        minHeight: removableHeight,
-        padding: `0 ${removablePaddingRight}px 0 ${theme.spacing(paddingX)}px`,
-      }),
-      borderRadius: 9999,
-      flexShrink: 0,
-    };
-  }),
-);
-
 const TagText = styled(Text)(() => ({
   lineHeight: 1,
   margin: '0 !important',
@@ -110,8 +86,9 @@ const TagText = styled(Text)(() => ({
   },
 }));
 
-/** A small colored label used for categories, statuses, or metadata badges. */
-export const Tag = forwardRef<HTMLDivElement, TagProps & InternalProps>(
+type TagBaseProps = TagProps & InternalProps & Pick<HTMLAttributes<HTMLDivElement>, 'style'>;
+
+const TagBase = forwardRef<HTMLDivElement, TagBaseProps>(
   (props, forwardedRef: ForwardedRef<HTMLDivElement>) => {
     const { customizations } = useContext<SeedContextType>(SeedContext);
     const theme = useTheme();
@@ -123,22 +100,20 @@ export const Tag = forwardRef<HTMLDivElement, TagProps & InternalProps>(
       elementProps: { root: rootHTMLAttributes, removeButton: removeButtonHTMLAttributes } = {},
       forwardProps: { text: textProps } = {},
       className,
+      style,
       children,
-    } = getDefaultProps<TagProps & InternalProps>({
+    } = getDefaultProps<TagBaseProps>({
       providedProps: props,
       globalDefaultProps: customizations?.components?.tag?.defaultProps,
       defaultProps,
     });
 
     return (
-      <TagDiv
+      <div
         {...rootHTMLAttributes}
-        color={color}
-        size={size}
-        $removable={removable && !!onRemove}
         ref={forwardedRef}
         className={joinClasses('tag-root', className, rootHTMLAttributes?.className)}
-        $customizations={customizations.components?.tag}
+        style={{ ...rootHTMLAttributes?.style, ...style }}
       >
         <TagText variant={size === 'sm' ? 'caption' : 'p'} size={size} {...textProps}>
           {children}
@@ -148,9 +123,42 @@ export const Tag = forwardRef<HTMLDivElement, TagProps & InternalProps>(
             <XIcon color={getTagColors(theme, color).color} />
           </IconButton>
         )}
-      </TagDiv>
+      </div>
     );
   },
 );
+
+TagBase.displayName = 'TagBase';
+
+/** A small colored label used for categories, statuses, or metadata badges. */
+export const Tag = styled(TagBase).withConfig({
+  shouldForwardProp: omitFromDom(['color', 'size', 'removable', 'onRemove', 'elementProps', 'forwardProps']),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<TagProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.tag?.defaultProps,
+    defaultProps,
+  });
+  const { color, size, removable, onRemove } = resolvedProps;
+  const { paddingY, paddingX, removableHeight, removablePaddingRight } = mapSizeToAttributes[size];
+
+  return {
+    display: 'flex',
+    gap: theme.spacing(0.75),
+    alignItems: 'center',
+    width: 'max-content',
+    boxSizing: 'border-box',
+    ...getTagColors(theme, color),
+    padding: `${theme.spacing(paddingY)}px ${theme.spacing(paddingX)}px`,
+    // Removable tags get a fixed height, to fit the remove button; otherwise the text sets it.
+    ...(removable && !!onRemove && {
+      minHeight: removableHeight,
+      padding: `0 ${removablePaddingRight}px 0 ${theme.spacing(paddingX)}px`,
+    }),
+    borderRadius: 9999,
+    flexShrink: 0,
+    ...getCustomStyles(theme.components?.tag, resolvedProps, theme),
+  };
+});
 
 Tag.displayName = 'Tag';

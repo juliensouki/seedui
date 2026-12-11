@@ -1,9 +1,9 @@
-import { ChangeEventHandler, ForwardedRef, forwardRef, HTMLAttributes, useContext } from 'react';
+import { ChangeEventHandler, forwardRef, HTMLAttributes, useContext } from 'react';
 import styled from 'styled-components';
 
-import { InternalProps, StyledComponentsPrefix } from '../../types/internal';
+import { StyledComponentsPrefix } from '../../types/internal';
 import { joinClasses } from '../../utils/classes';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { applyCustomStyles, getCustomStyles, omitFromDom } from '../../utils/custom-styles';
 import { getFocusRingBoxShadow } from '../../utils/focus-ring';
 import { getDefaultProps } from '../../utils/props';
 import { SeedContextType, Sizes } from '../../types';
@@ -62,14 +62,6 @@ const getToggleSizes = (): Record<ToggleSize, { width: number; height: number; t
     thumbOffset: 3,
   },
 });
-
-const ToggleContainer = applyCustomStyles(
-  styled.div(() => ({
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 8,
-  })),
-);
 
 const ToggleLabel = applyCustomStyles(
   styled.label<StyledComponentsPrefix<{ disabled?: boolean }>>(({ theme, $disabled }) => ({
@@ -161,55 +153,75 @@ const ToggleLabelText = styled.span(() => ({
   marginLeft: 8,
 }));
 
-/** A switch control for toggling a boolean setting, with optional label. */
-export const Toggle = forwardRef<HTMLInputElement, ToggleProps & InternalProps>(
-  (props, forwardedRef: ForwardedRef<HTMLInputElement>) => {
-    const { customizations } = useContext<SeedContextType>(SeedContext);
-    const {
-      checked,
-      onChange,
-      disabled,
-      label,
-      size,
-      elementProps: { root: rootHTMLAttributes, label: labelHTMLAttributes, input: inputHTMLAttributes },
-      className,
-    } = getDefaultProps<ToggleProps & InternalProps>({
-      providedProps: props,
-      globalDefaultProps: customizations?.components?.toggle?.defaultProps,
-      defaultProps,
-    });
+type ToggleBaseProps = ToggleProps & Pick<HTMLAttributes<HTMLDivElement>, 'className' | 'style'>;
 
-    return (
-      <ToggleContainer
-        {...rootHTMLAttributes}
+const ToggleBase = forwardRef<HTMLInputElement, ToggleBaseProps>((props, forwardedRef) => {
+  const { customizations } = useContext<SeedContextType>(SeedContext);
+  const {
+    checked,
+    onChange,
+    disabled,
+    label,
+    size,
+    elementProps: { root: rootHTMLAttributes, label: labelHTMLAttributes, input: inputHTMLAttributes },
+    className,
+    style,
+  } = getDefaultProps<ToggleBaseProps>({
+    providedProps: props,
+    globalDefaultProps: customizations?.components?.toggle?.defaultProps,
+    defaultProps,
+  });
+
+  return (
+    <div
+      {...rootHTMLAttributes}
+      className={joinClasses('toggle-root', className, rootHTMLAttributes?.className)}
+      style={{ ...rootHTMLAttributes?.style, ...style }}
+    >
+      <ToggleLabel
+        {...labelHTMLAttributes}
+        $disabled={disabled}
         $customizations={customizations.components?.toggle}
-        className={joinClasses('toggle-root', className, rootHTMLAttributes?.className)}
+        className={joinClasses('toggle-label', labelHTMLAttributes?.className)}
       >
-        <ToggleLabel
-          {...labelHTMLAttributes}
-          $disabled={disabled}
+        <ToggleInput
+          {...inputHTMLAttributes}
+          ref={forwardedRef}
+          type="checkbox"
+          role="switch"
+          checked={checked}
+          onChange={onChange}
+          disabled={disabled}
+          $size={size}
+          $checked={checked}
           $customizations={customizations.components?.toggle}
-          className={joinClasses('toggle-label', labelHTMLAttributes?.className)}
-        >
-          <ToggleInput
-            {...inputHTMLAttributes}
-            ref={forwardedRef}
-            type="checkbox"
-            role="switch"
-            checked={checked}
-            onChange={onChange}
-            disabled={disabled}
-            $size={size}
-            $checked={checked}
-            $customizations={customizations.components?.toggle}
-            className={joinClasses('toggle-input', inputHTMLAttributes?.className)}
-            aria-checked={checked}
-          />
-          {label && <ToggleLabelText>{label}</ToggleLabelText>}
-        </ToggleLabel>
-      </ToggleContainer>
-    );
-  },
-);
+          className={joinClasses('toggle-input', inputHTMLAttributes?.className)}
+          aria-checked={checked}
+        />
+        {label && <ToggleLabelText>{label}</ToggleLabelText>}
+      </ToggleLabel>
+    </div>
+  );
+});
+
+ToggleBase.displayName = 'ToggleBase';
+
+/** A switch control for toggling a boolean setting, with optional label. */
+export const Toggle = styled(ToggleBase).withConfig({
+  shouldForwardProp: omitFromDom(['checked', 'onChange', 'disabled', 'label', 'size', 'elementProps']),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<ToggleProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.toggle?.defaultProps,
+    defaultProps,
+  });
+
+  return {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 8,
+    ...getCustomStyles(theme.components?.toggle, resolvedProps, theme),
+  };
+});
 
 Toggle.displayName = 'Toggle';

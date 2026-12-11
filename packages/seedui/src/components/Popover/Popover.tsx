@@ -1,4 +1,5 @@
 import {
+  CSSProperties,
   ForwardedRef,
   forwardRef,
   HTMLAttributes,
@@ -15,9 +16,9 @@ import { createPortal } from 'react-dom';
 import styled, { useTheme } from 'styled-components';
 
 import { SeedContextType, Theme } from '../../types';
-import { InternalProps, StyledComponentsPrefix } from '../../types/internal';
+import { InternalProps } from '../../types/internal';
 import { joinClasses } from '../../utils/classes';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { getCustomStyles, omitFromDom } from '../../utils/custom-styles';
 import { getDefaultProps } from '../../utils/props';
 import { SeedContext } from '../ThemeProvider/context';
 
@@ -62,8 +63,6 @@ export interface PopoverProps {
   };
 }
 
-type PopoverContainerProps = StyledComponentsPrefix<{ padding: number | string }>;
-
 const resolvePadding = (padding: number | string): string =>
   typeof padding === 'number' ? `${padding}px` : padding;
 
@@ -87,26 +86,6 @@ const defaultProps: PopoverProps = {
   },
 };
 
-const PopoverContainer = applyCustomStyles(
-  styled.div<PopoverContainerProps>((props) => {
-    const theme = props.theme;
-    const isLight = theme.mode === 'light';
-
-    return {
-      position: 'fixed',
-      padding: resolvePadding(props.$padding),
-      backgroundColor: isLight ? theme.colors.neutral.white : theme.colors.neutral[200],
-      borderRadius: theme.borderRadius(4),
-      boxShadow: theme.boxShadow[1],
-      boxSizing: 'border-box',
-      zIndex: 10001,
-      minWidth: 100,
-      maxWidth: 400,
-      transition: 'opacity 0.15s ease-out',
-    };
-  }),
-);
-
 const TriggerWrapper = styled.div({
   display: 'inline-block',
   cursor: 'pointer',
@@ -117,8 +96,9 @@ const RootDiv = styled.div({
   display: 'inline-block',
 });
 
-/** A floating panel anchored to a trigger element for menus, dropdowns, or contextual content. */
-export const Popover = forwardRef<HTMLDivElement, PopoverProps & InternalProps>(
+type PopoverBaseProps = PopoverProps & InternalProps & { style?: CSSProperties };
+
+const PopoverBase = forwardRef<HTMLDivElement, PopoverBaseProps>(
   (props, forwardedRef: ForwardedRef<HTMLDivElement>) => {
     const { customizations } = useContext<SeedContextType>(SeedContext);
     const {
@@ -133,14 +113,14 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps & InternalProps>(
       content,
       closeOnOutsideClick,
       closeOnEscape,
-      padding,
       elementProps: {
         root: rootHTMLAttributes,
         trigger: triggerHTMLAttributes,
         panel: panelHTMLAttributes,
       },
       className,
-    } = getDefaultProps<PopoverProps & InternalProps>({
+      style,
+    } = getDefaultProps<PopoverBaseProps>({
       providedProps: props,
       globalDefaultProps: customizations?.components?.popover?.defaultProps,
       defaultProps,
@@ -306,22 +286,25 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps & InternalProps>(
       }
     };
 
+    const handlePanelClick = (event: MouseEvent<HTMLDivElement>) => {
+      event.stopPropagation();
+    };
+
     const popoverContent = isOpen ? (
-      <PopoverContainer
+      <div
         {...panelHTMLAttributes}
         ref={popoverRef}
-        $padding={padding}
-        $customizations={customizations.components?.popover}
         className={joinClasses('popover-panel', className, panelHTMLAttributes?.className)}
         style={{
           visibility: 'hidden',
           opacity: 0,
           ...panelHTMLAttributes?.style,
+          ...style,
         }}
-        onClick={(e: MouseEvent<HTMLDivElement>) => e.stopPropagation()}
+        onClick={handlePanelClick}
       >
         {content}
-      </PopoverContainer>
+      </div>
     ) : null;
 
     return (
@@ -341,5 +324,46 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps & InternalProps>(
     );
   },
 );
+
+PopoverBase.displayName = 'PopoverBase';
+
+/** A floating panel anchored to a trigger element for menus, dropdowns, or contextual content. */
+export const Popover = styled(PopoverBase).withConfig({
+  shouldForwardProp: omitFromDom([
+    'isOpen',
+    'onOpen',
+    'onClose',
+    'verticalAlignment',
+    'horizontalAlignment',
+    'spacing',
+    'offset',
+    'content',
+    'closeOnOutsideClick',
+    'closeOnEscape',
+    'padding',
+    'elementProps',
+  ]),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<PopoverProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.popover?.defaultProps,
+    defaultProps,
+  });
+  const isLight = theme.mode === 'light';
+
+  return {
+    position: 'fixed',
+    padding: resolvePadding(resolvedProps.padding),
+    backgroundColor: isLight ? theme.colors.neutral.white : theme.colors.neutral[200],
+    borderRadius: theme.borderRadius(4),
+    boxShadow: theme.boxShadow[1],
+    boxSizing: 'border-box',
+    zIndex: 10001,
+    minWidth: 100,
+    maxWidth: 400,
+    transition: 'opacity 0.15s ease-out',
+    ...getCustomStyles(theme.components?.popover, resolvedProps, theme),
+  };
+});
 
 Popover.displayName = 'Popover';

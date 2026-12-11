@@ -1,4 +1,5 @@
 import {
+  CSSProperties,
   ForwardedRef,
   forwardRef,
   HTMLAttributes,
@@ -15,7 +16,7 @@ import styled from 'styled-components';
 import { SeedContextType } from '../../types';
 import { InternalProps, StyledComponentsPrefix } from '../../types/internal';
 import { joinClasses } from '../../utils/classes';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { applyCustomStyles, getCustomStyles, omitFromDom } from '../../utils/custom-styles';
 import { getDefaultProps } from '../../utils/props';
 import { SeedContext } from '../ThemeProvider/context';
 import { Text } from '../Text';
@@ -94,38 +95,6 @@ const Overlay = applyCustomStyles(
   })),
 );
 
-const ModalContainer = applyCustomStyles(
-  styled.div<StyledComponentsPrefix<{ width: string | number; isOpen: boolean }>>(({ theme, $width, $isOpen }) => {
-    const isLight = theme.mode === 'light';
-
-    return {
-      position: 'relative',
-      width: typeof $width === 'number' ? `${$width}px` : $width,
-      maxWidth: '90vw',
-      maxHeight: '90vh',
-      backgroundColor: isLight ? theme.colors.neutral[100] : theme.colors.neutral[200],
-      borderRadius: theme.borderRadius(3),
-      boxShadow: theme.boxShadow[3],
-      display: 'flex',
-      flexDirection: 'column',
-      overflow: 'hidden',
-      animation: $isOpen ? 'slideIn 0.2s ease-in-out' : 'none',
-      transform: $isOpen ? 'scale(1)' : 'scale(0.95)',
-
-      '@keyframes slideIn': {
-        from: {
-          opacity: 0,
-          transform: 'scale(0.95) translateY(-10px)',
-        },
-        to: {
-          opacity: 1,
-          transform: 'scale(1) translateY(0)',
-        },
-      },
-    };
-  }),
-);
-
 const ModalHeader = styled.div<StyledComponentsPrefix<Record<string, never>>>(({ theme }) => {
   return {
     display: 'flex',
@@ -144,8 +113,9 @@ const ModalContent = styled.div<StyledComponentsPrefix<{ padding: number | strin
   flex: 1,
 }));
 
-/** A dialog overlay that focuses user attention on a task, confirmation, or message. */
-export const Modal = forwardRef<HTMLDivElement, ModalProps & InternalProps>(
+type ModalBaseProps = ModalProps & InternalProps & { style?: CSSProperties };
+
+const ModalBase = forwardRef<HTMLDivElement, ModalBaseProps>(
   (props, forwardedRef: ForwardedRef<HTMLDivElement>) => {
     const { customizations } = useContext<SeedContextType>(SeedContext);
     const {
@@ -156,7 +126,6 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps & InternalProps>(
       showCloseButton,
       closeOnOverlayClick,
       closeOnEscape,
-      width,
       padding,
       elementProps: {
         overlay: overlayHTMLAttributes,
@@ -166,7 +135,8 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps & InternalProps>(
         closeButton: closeButtonHTMLAttributes,
       },
       className,
-    } = getDefaultProps<ModalProps & InternalProps>({
+      style,
+    } = getDefaultProps<ModalBaseProps>({
       providedProps: props,
       globalDefaultProps: customizations?.components?.modal?.defaultProps,
       defaultProps,
@@ -208,6 +178,10 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps & InternalProps>(
       }
     };
 
+    const handleContainerClick = (event: MouseEvent<HTMLDivElement>) => {
+      event.stopPropagation();
+    };
+
     if (!isOpen) return null;
 
     const modalContent = (
@@ -216,18 +190,17 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps & InternalProps>(
         $isOpen={isOpen}
         $customizations={customizations.components?.modal}
         onClick={handleOverlayClick}
-        className={joinClasses('modal-overlay', className, overlayHTMLAttributes?.className)}
+        className={joinClasses('modal-overlay', overlayHTMLAttributes?.className)}
       >
-        <ModalContainer
+        <div
           {...containerHTMLAttributes}
           ref={forwardedRef || modalRef}
-          $width={width}
-          $isOpen={isOpen}
           role="dialog"
           aria-modal="true"
           aria-labelledby={title ? titleId : containerHTMLAttributes?.['aria-labelledby']}
           className={joinClasses('modal-container', className, containerHTMLAttributes?.className)}
-          onClick={(e: MouseEvent<HTMLDivElement>) => e.stopPropagation()}
+          style={{ ...containerHTMLAttributes?.style, ...style }}
+          onClick={handleContainerClick}
         >
           {(title || showCloseButton) && (
             <ModalHeader
@@ -261,12 +234,64 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps & InternalProps>(
           >
             {children}
           </ModalContent>
-        </ModalContainer>
+        </div>
       </Overlay>
     );
 
     return createPortal(modalContent, document.body);
   },
 );
+
+ModalBase.displayName = 'ModalBase';
+
+/** A dialog overlay that focuses user attention on a task, confirmation, or message. */
+export const Modal = styled(ModalBase).withConfig({
+  shouldForwardProp: omitFromDom([
+    'isOpen',
+    'onClose',
+    'title',
+    'showCloseButton',
+    'closeOnOverlayClick',
+    'closeOnEscape',
+    'width',
+    'padding',
+    'elementProps',
+  ]),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<ModalProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.modal?.defaultProps,
+    defaultProps,
+  });
+  const { width, isOpen } = resolvedProps;
+  const isLight = theme.mode === 'light';
+
+  return {
+    position: 'relative',
+    width: typeof width === 'number' ? `${width}px` : width,
+    maxWidth: '90vw',
+    maxHeight: '90vh',
+    backgroundColor: isLight ? theme.colors.neutral[100] : theme.colors.neutral[200],
+    borderRadius: theme.borderRadius(3),
+    boxShadow: theme.boxShadow[3],
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
+    animation: isOpen ? 'slideIn 0.2s ease-in-out' : 'none',
+    transform: isOpen ? 'scale(1)' : 'scale(0.95)',
+
+    '@keyframes slideIn': {
+      from: {
+        opacity: 0,
+        transform: 'scale(0.95) translateY(-10px)',
+      },
+      to: {
+        opacity: 1,
+        transform: 'scale(1) translateY(0)',
+      },
+    },
+    ...getCustomStyles(theme.components?.modal, resolvedProps, theme),
+  };
+});
 
 Modal.displayName = 'Modal';

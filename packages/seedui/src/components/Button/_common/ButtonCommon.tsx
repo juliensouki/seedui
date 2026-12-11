@@ -1,8 +1,8 @@
-import styled from 'styled-components';
+import { CSSObject } from 'styled-components';
 
-export const ButtonCommon = styled.button((props) => {
-  const theme = props.theme;
+import { Theme } from '../../../types';
 
+export const getButtonCommonStyles = (theme: Theme): CSSObject => {
   return {
     position: 'relative',
     display: 'inline-flex',
@@ -38,4 +38,4 @@ export const ButtonCommon = styled.button((props) => {
       },
     },
   };
-});
+};

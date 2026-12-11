@@ -1,6 +1,7 @@
-import styled, { IStyledComponent } from 'styled-components';
+import styled, { CSSObject, DefaultTheme, IStyledComponent, WebTarget } from 'styled-components';
 
 import { InternalProps } from '../types/internal';
+import { CustomComponentConfiguration } from '../types/theme-customization';
 
 const remove$ = (property: string, value: unknown): { [key: string]: unknown } => {
   if (property[0] === '$') {
@@ -34,3 +35,24 @@ export const applyCustomStyles = <T extends object>(base: IStyledComponent<'web'
     }, {}),
   }));
 };
+
+// Nested under '&' so customizations add a later rule instead of replacing base keys like '&:hover'.
+export const getCustomStyles = <P>(
+  config: CustomComponentConfiguration<P> | undefined,
+  props: P,
+  theme: DefaultTheme,
+): CSSObject => ({
+    '&': {
+      ...config?.styles,
+      ...config?.conditionalStyles?.reduce<CSSObject>(
+        (acc, entry) => (entry.condition(props, theme) === true ? { ...acc, ...entry.styles } : acc),
+        {},
+      ),
+    },
+  });
+
+// When `as` swaps the target for a DOM element, keep component-only props off the DOM.
+export const omitFromDom =
+  (keys: readonly string[]) =>
+    (prop: string, target: WebTarget): boolean =>
+      typeof target !== 'string' || !keys.includes(prop);
