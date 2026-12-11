@@ -1,8 +1,7 @@
-import { ElementType, ForwardedRef, forwardRef, HTMLAttributes, PropsWithChildren, RefAttributes, useContext } from 'react';
+import { ElementType, forwardRef, HTMLAttributes, PropsWithChildren, RefAttributes, useContext } from 'react';
 import styled from 'styled-components';
 
-import { StyledComponentsPrefix } from '../../types/internal';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { getCustomStyles, shouldForwardProp } from '../../utils/custom-styles';
 import { getDefaultProps } from '../../utils/props';
 import { SeedContextType } from '../../types';
 import { SeedContext } from '../ThemeProvider/context';
@@ -10,7 +9,7 @@ import { SeedContext } from '../ThemeProvider/context';
 export type TextVariants = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'caption' | 'small';
 /** A typography component that renders themed text in heading or body styles. */
 export interface TextProps {
-  /** Typography style: 'h1'–'h6' for headings, 'p' for body, 'caption' or 'small' for fine print. */
+  /** Typography style: 'h1'â€“'h6' for headings, 'p' for body, 'caption' or 'small' for fine print. */
   variant?: TextVariants;
   /** Override the rendered HTML element (e.g. render an h1 style as an h2 tag). */
   as?: ElementType;
@@ -38,83 +37,57 @@ const bottomSpacingByVariant: Record<TextVariants, string> = {
   small: '0.75em',
 };
 
-const TextFactory = (variant: TextVariants) => {
-  const isHeading =
-    variant === 'h1' ||
-    variant === 'h2' ||
-    variant === 'h3' ||
-    variant === 'h4' ||
-    variant === 'h5' ||
-    variant === 'h6';
+const headingVariants: readonly TextVariants[] = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 
-  const tag = isHeading ? variant : 'p';
-
-  return styled[tag]<StyledComponentsPrefix<Required<TextProps & { $bottomSpacing: number }>>>(
-    ({ theme, $variant, $bottomSpacing }) => ({
-      fontFamily: theme.typography[$variant].fontFamily,
-      fontWeight: theme.typography[$variant].fontWeight,
-      letterSpacing: theme.typography[$variant].letterSpacing,
-      color: theme.mode === 'light' ? theme.colors.neutral.black : theme.colors.neutral.white,
-
-      margin: 0,
-      fontSize: theme.typography[$variant].fontSize,
-      lineHeight: theme.typography[$variant].lineHeight,
-      marginBottom: $bottomSpacing ? bottomSpacingByVariant[$variant] : 0,
-
-      ...(theme.typography[$variant].responsive?.tablet && {
-        [`@media only screen and (max-width: ${theme.breakpoints[theme.breakpoints.tablet]}px)`]: {
-          ...theme.typography[$variant].responsive.tablet,
-        },
-      }),
-      ...(theme.typography[$variant].responsive?.mobile && {
-        [`@media only screen and (max-width: ${theme.breakpoints[theme.breakpoints.mobile]}px)`]: {
-          ...theme.typography[$variant].responsive.mobile,
-        },
-      }),
-    }),
-  );
-};
-
-const CustomizableTextFactory = (variant: TextVariants) => applyCustomStyles(TextFactory(variant));
-
-const mapVariantToElement: Record<TextVariants, ReturnType<typeof CustomizableTextFactory>> = {
-  h1: CustomizableTextFactory('h1'),
-  h2: CustomizableTextFactory('h2'),
-  h3: CustomizableTextFactory('h3'),
-  h4: CustomizableTextFactory('h4'),
-  h5: CustomizableTextFactory('h5'),
-  h6: CustomizableTextFactory('h6'),
-  p: CustomizableTextFactory('p'),
-  caption: CustomizableTextFactory('caption'),
-  small: CustomizableTextFactory('small'),
-};
-
-/** Renders themed text — headings, body, captions — with consistent typography from the design system. */
-export const Text = forwardRef<
-  HTMLParagraphElement,
-  PropsWithChildren<TextProps & HTMLAttributes<HTMLParagraphElement> & { as?: ElementType }>
->((props, forwardedRef: ForwardedRef<HTMLDivElement>) => {
+const TextBase = forwardRef<HTMLParagraphElement, TextPropsAndAttributes>((props, forwardedRef) => {
   const { customizations } = useContext<SeedContextType>(SeedContext);
-  const { variant, as: asProp, children, bottomSpacing, ...allHTMLAttributes } = getDefaultProps<PropsWithChildren<TextProps>>({
+  const { variant, as, bottomSpacing: _bottomSpacing, ...htmlAttributes } = getDefaultProps<TextPropsAndAttributes>({
     providedProps: props,
     globalDefaultProps: customizations?.components?.text?.defaultProps,
     defaultProps,
   });
+  const Element = as ?? (headingVariants.includes(variant) ? variant : 'p');
 
-  const TextElement = mapVariantToElement[variant];
-
-  return (
-    <TextElement
-      ref={forwardedRef}
-      as={asProp}
-      $bottomSpacing={bottomSpacing}
-      $variant={variant}
-      $customizations={customizations.components?.text}
-      {...allHTMLAttributes}
-    >
-      {children}
-    </TextElement>
-  );
+  return <Element {...htmlAttributes} ref={forwardedRef} />;
 });
+
+TextBase.displayName = 'TextBase';
+
+/** Renders themed text — headings, body, captions — with consistent typography from the design system. */
+export const Text = styled(TextBase).withConfig({ shouldForwardProp: shouldForwardProp(['variant', 'bottomSpacing']) })(
+  ({ theme, ...props }) => {
+    const resolvedProps = getDefaultProps<TextProps>({
+      providedProps: props,
+      globalDefaultProps: theme.components?.text?.defaultProps,
+      defaultProps,
+    });
+    const { variant, bottomSpacing } = resolvedProps;
+    const typography = theme.typography[variant];
+
+    return {
+      fontFamily: typography.fontFamily,
+      fontWeight: typography.fontWeight,
+      letterSpacing: typography.letterSpacing,
+      color: theme.mode === 'light' ? theme.colors.neutral.black : theme.colors.neutral.white,
+
+      margin: 0,
+      fontSize: typography.fontSize,
+      lineHeight: typography.lineHeight,
+      marginBottom: bottomSpacing ? bottomSpacingByVariant[variant] : 0,
+
+      ...(typography.responsive?.tablet && {
+        [`@media only screen and (max-width: ${theme.breakpoints[theme.breakpoints.tablet]}px)`]: {
+          ...typography.responsive.tablet,
+        },
+      }),
+      ...(typography.responsive?.mobile && {
+        [`@media only screen and (max-width: ${theme.breakpoints[theme.breakpoints.mobile]}px)`]: {
+          ...typography.responsive.mobile,
+        },
+      }),
+      ...getCustomStyles(theme.components?.text, resolvedProps, theme),
+    };
+  },
+);
 
 Text.displayName = 'Text';

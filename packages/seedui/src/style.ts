@@ -1,8 +1,9 @@
 import 'styled-components';
 
-import { Theme } from './types';
+import { CustomComponents, Theme } from './types';
 
 declare module 'styled-components' {
-  //eslint-disable-next-line
-  export interface DefaultTheme extends Theme {}
+  export interface DefaultTheme extends Theme {
+    components?: CustomComponents;
+  }
 }

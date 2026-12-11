@@ -1,28 +1,18 @@
 import {
-  ForwardedRef,
   forwardRef,
   MouseEvent,
   ReactNode,
   useContext,
   useImperativeHandle,
-  useMemo,
   useRef,
   useState,
   useLayoutEffect,
 } from 'react';
-import styled, { useTheme } from 'styled-components';
+import styled from 'styled-components';
 
 import { SeedContextType, Theme } from '../../../types';
-import {
-  ButtonBaseProps,
-  ButtonCommon,
-  ButtonSizes,
-  defaultProps,
-  stylesMapBuilder,
-  customStylesBuilder,
-  isPresetColor,
-} from '../_common';
-import { InternalProps } from '../../../types/internal';
+import { ButtonBaseProps, ButtonSizes, defaultProps, getButtonColorStyles, getButtonCommonStyles } from '../_common';
+import { getCustomStyles, shouldForwardProp } from '../../../utils/custom-styles';
 import { getDefaultProps } from '../../../utils/props';
 import { SeedContext } from '../../ThemeProvider/context';
 import { Loader } from '../../_internal/Loader/Loader';
@@ -61,106 +51,114 @@ const getButtonStyles = (
   },
 });
 
-export const ButtonBase = styled(ButtonCommon)<{ size: ButtonSizes }>((props) => {
-  const size = props.size;
-  const { fontSize, lineHeight, borderRadius, padding } = getButtonStyles(props.theme)[size];
+const ButtonBase = forwardRef<HTMLButtonElement, ButtonProps>((props, forwardedRef) => {
+  const { customizations } = useContext<SeedContextType>(SeedContext);
+  const {
+    onClick,
+    variant: _variant,
+    color,
+    disabled,
+    size,
+    type,
+    isLoading,
+    loaderColor,
+    style,
+    children,
+    ...htmlAttributes
+  } = getDefaultProps<ButtonProps>({
+    providedProps: props,
+    globalDefaultProps: customizations?.components?.button?.defaultProps,
+    defaultProps: defaultProps as ButtonProps,
+  });
 
-  return {
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontFamily: props.theme.typography.p.fontFamily,
-    fontSize,
-    borderRadius,
-    padding,
-    lineHeight,
+  const innerRef = useRef<HTMLButtonElement>(null);
+  const [lockedSize, setLockedSize] = useState<{ width: number; height: number } | null>(null);
+  const showLoader = isLoading && lockedSize !== null;
 
-    '&:hover': {
-      cursor: 'pointer',
-    },
+  useImperativeHandle(forwardedRef, () => innerRef.current as HTMLButtonElement);
+
+  // Measure when loading starts, not on mount, so late font loads are taken into account.
+  // offsetWidth/offsetHeight ignore the :active scale transform.
+  useLayoutEffect(() => {
+    if (!isLoading || !innerRef.current) {
+      setLockedSize(null);
+      return;
+    }
+    const { offsetWidth, offsetHeight } = innerRef.current;
+    setLockedSize({ width: offsetWidth, height: offsetHeight });
+  }, [isLoading]);
+
+  const preventFocusOnClick = (event: MouseEvent<HTMLButtonElement>): void => {
+    if (onClick && !isLoading) {
+      onClick(event);
+    }
+    if (event.detail === 0) {
+      // This means that the click was triggered by a keyboard event. We want to keep the focus in that case.
+      return;
+    }
+    event.currentTarget.blur();
   };
+
+  return (
+    <button
+      {...htmlAttributes}
+      onClick={preventFocusOnClick}
+      color={color}
+      disabled={disabled}
+      type={type}
+      ref={innerRef}
+      // lock dimensions when loading, merge with user-provided style
+      style={{
+        ...style,
+        ...(showLoader && lockedSize
+          ? {
+            width: `${lockedSize.width}px`,
+            height: `${lockedSize.height}px`,
+          }
+          : undefined),
+      }}
+    >
+      {showLoader ? (
+        <Loader size={size} color={loaderColor} />
+      ) : (
+        children
+      )}
+    </button>
+  );
 });
 
-const componentsMap = stylesMapBuilder(ButtonBase);
-const customComponents = customStylesBuilder(ButtonBase);
+ButtonBase.displayName = 'ButtonBase';
 
 /** A clickable button for triggering actions. Available in filled and transparent variants across primary, neutral, and error colors, or any custom hex color. */
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  (props: ButtonProps & InternalProps, forwardedRef: ForwardedRef<HTMLButtonElement>) => {
-    const { customizations, colorService } = useContext<SeedContextType>(SeedContext);
-    const { mode } = useTheme();
-    const { onClick, variant, color, disabled, size, type, isLoading, loaderColor, className, children, ...restProps } =
-      getDefaultProps<ButtonProps & InternalProps>({
-        providedProps: props,
-        globalDefaultProps: customizations?.components?.button?.defaultProps,
-        defaultProps: defaultProps as ButtonProps,
-      });
+export const Button = styled(ButtonBase).withConfig({
+  shouldForwardProp: shouldForwardProp(['variant', 'color', 'size', 'isLoading', 'loaderColor']),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<ButtonProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.button?.defaultProps,
+    defaultProps: defaultProps as ButtonProps,
+  });
+  const { variant, color, size } = resolvedProps;
+  const { fontSize, lineHeight, borderRadius, padding } = getButtonStyles(theme)[size];
 
-    const innerRef = useRef<HTMLButtonElement>(null);
-    const [lockedSize, setLockedSize] = useState<{ width: number; height: number } | null>(null);
-    const showLoader = isLoading && lockedSize !== null;
+  return [
+    getButtonCommonStyles(theme),
+    {
+      alignItems: 'center',
+      justifyContent: 'center',
+      fontFamily: theme.typography.p.fontFamily,
+      fontSize,
+      borderRadius,
+      padding,
+      lineHeight,
 
-    useImperativeHandle(forwardedRef, () => innerRef.current as HTMLButtonElement);
-
-    // Measure when loading starts, not on mount, so late font loads are taken into account.
-    // offsetWidth/offsetHeight ignore the :active scale transform.
-    useLayoutEffect(() => {
-      if (!isLoading || !innerRef.current) {
-        setLockedSize(null);
-        return;
-      }
-      const { offsetWidth, offsetHeight } = innerRef.current;
-      setLockedSize({ width: offsetWidth, height: offsetHeight });
-    }, [isLoading]);
-
-    const preventFocusOnClick = (event: MouseEvent<HTMLButtonElement>): void => {
-      if (onClick && !isLoading) {
-        onClick(event);
-      }
-      if (event.detail === 0) {
-        // This means that the click was triggered by a keyboard event. We want to keep the focus in that case.
-        return;
-      }
-      event.currentTarget.blur();
-    };
-
-    const isCustom = !isPresetColor(color);
-    const colorScale = useMemo(
-      () => (isCustom ? colorService.generateShades(color, mode === 'dark') : undefined),
-      [isCustom, color, mode, colorService],
-    );
-    const ButtonComponent = isCustom ? customComponents[variant] : componentsMap[variant][color];
-
-    return (
-      <ButtonComponent
-        {...restProps}
-        onClick={preventFocusOnClick}
-        color={color}
-        disabled={disabled}
-        size={size}
-        type={type}
-        className={className}
-        $customizations={customizations.components?.button}
-        {...(isCustom && { $colorScale: colorScale })}
-        ref={innerRef}
-        // lock dimensions when loading, merge with user-provided style
-        style={{
-          ...restProps?.style,
-          ...(showLoader && lockedSize
-            ? {
-              width: `${lockedSize.width}px`,
-              height: `${lockedSize.height}px`,
-            }
-            : undefined),
-        }}
-      >
-        {showLoader ? (
-          <Loader size={size} color={loaderColor} />
-        ) : (
-          children
-        )}
-      </ButtonComponent>
-    );
-  },
-);
+      '&:hover': {
+        cursor: 'pointer',
+      },
+    },
+    getButtonColorStyles(theme, variant, color),
+    getCustomStyles(theme.components?.button, resolvedProps, theme),
+  ];
+});
 
 Button.displayName = 'Button';

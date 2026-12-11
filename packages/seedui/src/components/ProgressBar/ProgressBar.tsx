@@ -4,7 +4,7 @@ import styled from 'styled-components';
 import { SeedContextType, SemanticColors } from '../../types';
 import { InternalProps, StyledComponentsPrefix } from '../../types/internal';
 import { joinClasses } from '../../utils/classes';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { getCustomStyles, shouldForwardProp } from '../../utils/custom-styles';
 import { getDefaultProps } from '../../utils/props';
 import { SeedContext } from '../ThemeProvider/context';
 
@@ -43,24 +43,6 @@ const defaultProps: ProgressBarProps = {
 
 const clampValue = (value: number): number => Math.min(100, Math.max(0, value));
 
-const ProgressBarRoot = applyCustomStyles(
-  styled.div<StyledComponentsPrefix<Required<Pick<ProgressBarProps, 'height'>>>>(({ theme, $height }) => {
-    const isLight = theme.mode === 'light';
-    const resolvedHeight = typeof $height === 'number' ? `${$height}px` : $height;
-    return {
-      position: 'relative' as const,
-      display: 'flex',
-      alignItems: 'center',
-      width: '100%',
-      height: resolvedHeight,
-      borderRadius: theme.borderRadius('full'),
-      backgroundColor: isLight ? theme.colors.neutral[200] : theme.colors.neutral[300],
-      overflow: 'hidden',
-      boxSizing: 'border-box',
-    };
-  }),
-);
-
 const ProgressBarFill = styled.div<
   StyledComponentsPrefix<Required<Pick<ProgressBarProps, 'value' | 'color' | 'disableAnimation'>>>
 >(({ theme, $value, $color, $disableAnimation }) => {
@@ -87,21 +69,22 @@ const ProgressBarFill = styled.div<
   };
 });
 
-/** A horizontal bar that visualizes progress or completion as a filled percentage. */
-export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps & InternalProps>(
+type ProgressBarBaseProps = ProgressBarProps & InternalProps & Pick<HTMLAttributes<HTMLDivElement>, 'style'>;
+
+const ProgressBarBase = forwardRef<HTMLDivElement, ProgressBarBaseProps>(
   (props, forwardedRef: ForwardedRef<HTMLDivElement>) => {
     const { customizations } = useContext<SeedContextType>(SeedContext);
     const {
       value,
-      height,
       color,
       disableAnimation,
       className,
+      style,
       elementProps: {
         root: rootHTMLAttributes,
         fill: fillHTMLAttributes,
       } = {},
-    } = getDefaultProps<ProgressBarProps & InternalProps>({
+    } = getDefaultProps<ProgressBarBaseProps>({
       providedProps: props,
       globalDefaultProps: customizations?.components?.progressBar?.defaultProps,
       defaultProps,
@@ -110,11 +93,10 @@ export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps & Interna
     const clampedValue = clampValue(value);
 
     return (
-      <ProgressBarRoot
+      <div
         {...rootHTMLAttributes}
-        $height={height}
-        $customizations={customizations.components?.progressBar}
         className={joinClasses('progress-bar-track', className, rootHTMLAttributes?.className)}
+        style={{ ...rootHTMLAttributes?.style, ...style }}
         ref={forwardedRef}
         role="progressbar"
         aria-valuenow={clampedValue}
@@ -128,9 +110,38 @@ export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps & Interna
           className={joinClasses('progress-bar-fill', fillHTMLAttributes?.className)}
           {...fillHTMLAttributes}
         />
-      </ProgressBarRoot>
+      </div>
     );
   },
 );
+
+ProgressBarBase.displayName = 'ProgressBarBase';
+
+/** A horizontal bar that visualizes progress or completion as a filled percentage. */
+export const ProgressBar = styled(ProgressBarBase).withConfig({
+  shouldForwardProp: shouldForwardProp(['value', 'height', 'color', 'disableAnimation', 'elementProps']),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<ProgressBarProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.progressBar?.defaultProps,
+    defaultProps,
+  });
+  const { height } = resolvedProps;
+  const isLight = theme.mode === 'light';
+  const resolvedHeight = typeof height === 'number' ? `${height}px` : height;
+
+  return {
+    position: 'relative' as const,
+    display: 'flex',
+    alignItems: 'center',
+    width: '100%',
+    height: resolvedHeight,
+    borderRadius: theme.borderRadius('full'),
+    backgroundColor: isLight ? theme.colors.neutral[200] : theme.colors.neutral[300],
+    overflow: 'hidden',
+    boxSizing: 'border-box',
+    ...getCustomStyles(theme.components?.progressBar, resolvedProps, theme),
+  };
+});
 
 ProgressBar.displayName = 'ProgressBar';

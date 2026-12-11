@@ -4,7 +4,7 @@ import styled from 'styled-components';
 import { SeedContextType, Sizes } from '../../types';
 import { InternalProps } from '../../types/internal';
 import { joinClasses } from '../../utils/classes';
-import { applyCustomStyles } from '../../utils/custom-styles';
+import { getCustomStyles, shouldForwardProp } from '../../utils/custom-styles';
 import { getDefaultProps } from '../../utils/props';
 import { SeedContext } from '../ThemeProvider/context';
 import { Avatar, AvatarProps } from '../Avatar';
@@ -56,13 +56,6 @@ const defaultProps: AvatarStackProps = {
   },
 };
 
-const StackRoot = applyCustomStyles(
-  styled.div({
-    display: 'inline-flex',
-    alignItems: 'center',
-  }),
-);
-
 const StackItem = styled.div<{ $overlap: number; $zIndex: number }>((props) => {
   const isLight = props.theme.mode === 'light';
   return {
@@ -94,8 +87,9 @@ const OverflowAvatar = styled.div<{ $size: number }>((props) => ({
   boxSizing: 'border-box',
 }));
 
-/** Groups multiple Avatar components with an overlapping layout and optional "+N" overflow indicator. */
-export const AvatarStack = forwardRef<HTMLDivElement, AvatarStackProps & InternalProps>(
+type AvatarStackBaseProps = AvatarStackProps & InternalProps & Pick<HTMLAttributes<HTMLDivElement>, 'style'>;
+
+const AvatarStackBase = forwardRef<HTMLDivElement, AvatarStackBaseProps>(
   (props, forwardedRef: ForwardedRef<HTMLDivElement>) => {
     const { customizations } = useContext<SeedContextType>(SeedContext);
     const {
@@ -105,7 +99,8 @@ export const AvatarStack = forwardRef<HTMLDivElement, AvatarStackProps & Interna
       children,
       elementProps: { root: rootHTMLAttributes, overflow: overflowHTMLAttributes } = {},
       className,
-    } = getDefaultProps<AvatarStackProps & InternalProps>({
+      style,
+    } = getDefaultProps<AvatarStackBaseProps>({
       providedProps: props,
       globalDefaultProps: customizations?.components?.avatarStack?.defaultProps,
       defaultProps,
@@ -119,11 +114,11 @@ export const AvatarStack = forwardRef<HTMLDivElement, AvatarStackProps & Interna
     const isLeft = direction === 'left';
 
     return (
-      <StackRoot
+      <div
+        {...rootHTMLAttributes}
         ref={forwardedRef}
         className={joinClasses('avatar-stack-root', className, rootHTMLAttributes?.className)}
-        $customizations={customizations.components?.avatarStack}
-        {...rootHTMLAttributes}
+        style={{ ...rootHTMLAttributes?.style, ...style }}
       >
         {visibleAvatars.map((child, index) => (
           <StackItem key={index} $overlap={overlap} $zIndex={isLeft ? totalItems - index : index + 1} className="avatar-stack-item">
@@ -135,9 +130,28 @@ export const AvatarStack = forwardRef<HTMLDivElement, AvatarStackProps & Interna
             <OverflowAvatar {...overflowHTMLAttributes} $size={resolveStackSize(size)} className={joinClasses('avatar-stack-overflow', overflowHTMLAttributes?.className)}>+{overflowCount}</OverflowAvatar>
           </StackItem>
         )}
-      </StackRoot>
+      </div>
     );
   },
 );
+
+AvatarStackBase.displayName = 'AvatarStackBase';
+
+/** Groups multiple Avatar components with an overlapping layout and optional "+N" overflow indicator. */
+export const AvatarStack = styled(AvatarStackBase).withConfig({
+  shouldForwardProp: shouldForwardProp(['max', 'size', 'direction', 'elementProps']),
+})(({ theme, ...props }) => {
+  const resolvedProps = getDefaultProps<AvatarStackProps>({
+    providedProps: props,
+    globalDefaultProps: theme.components?.avatarStack?.defaultProps,
+    defaultProps,
+  });
+
+  return {
+    display: 'inline-flex',
+    alignItems: 'center',
+    ...getCustomStyles(theme.components?.avatarStack, resolvedProps, theme),
+  };
+});
 
 AvatarStack.displayName = 'AvatarStack';
