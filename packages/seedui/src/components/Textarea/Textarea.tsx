@@ -53,7 +53,7 @@ const defaultProps: TextareaProps = {
 };
 
 const TextareaElement = applyCustomStyles(
-  styled.textarea<StyledComponentsPrefix<Required<TextareaProps>>>(({ theme, $isResizable }) => {
+  styled.textarea<StyledComponentsPrefix<Required<Pick<TextareaProps, 'isResizable'>>>>(({ theme, $isResizable }) => {
     const isLight = theme.mode === 'light';
 
     return {

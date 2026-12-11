@@ -36,7 +36,7 @@ const resolvePadding = (padding: number | string): string =>
   typeof padding === 'number' ? `${padding}px` : padding;
 
 const CardDiv = applyCustomStyles(
-  styled.div<StyledComponentsPrefix<Required<CardProps>>>(({ theme, $variant, $padding }) => {
+  styled.div<StyledComponentsPrefix<Required<Omit<CardProps, 'elementProps' | 'children'>>>>(({ theme, $variant, $padding }) => {
     const isLight = theme.mode === 'light';
     const isOutlined = $variant === 'outlined';
     const borderColor = isLight ? theme.colors.neutral[200] : theme.colors.neutral[400];

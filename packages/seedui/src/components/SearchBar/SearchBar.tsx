@@ -4,10 +4,11 @@ import styled from 'styled-components';
 import { getDefaultProps } from '../../utils/props';
 import { getFocusRingBoxShadow } from '../../utils/focus-ring';
 import { joinClasses } from '../../utils/classes';
+import { applyCustomStyles } from '../../utils/custom-styles';
 import { SeedContext } from '../ThemeProvider/context';
 import { SeedContextType } from '../../types';
 import { Input } from '../Input';
-import { StyledComponentsPrefix, InternalProps, StyledProps } from '../../types/internal';
+import { StyledComponentsPrefix, InternalProps } from '../../types/internal';
 import { Button } from '../Button';
 
 /** A search input with a built-in icon and optional submit button. */
@@ -53,53 +54,55 @@ const defaultProps: SearchBarProps = {
   hideButton: false,
 };
 
-const SearchBarContainer = styled.div<
-  StyledComponentsPrefix<{ isFocused?: boolean; disabled?: boolean; width?: string | number; hideButton?: boolean }>
->(({ theme, $isFocused, $disabled, $width, $hideButton }) => {
-  const isLight = theme.mode === 'light';
-  return {
-    display: 'flex',
-    alignItems: 'center',
-    width: $width,
-    backgroundColor: $disabled
-      ? isLight
-        ? theme.colors.neutral[100]
-        : theme.colors.neutral[300]
-      : isLight
-      ? theme.colors.neutral.white
-      : theme.colors.neutral[300],
-    padding: $hideButton
-      ? `${theme.spacing(1.5)}px ${theme.spacing(1.5)}px ${theme.spacing(1.5)}px ${theme.spacing(0.5)}px`
-      : `${theme.spacing(0.625)}px`,
-    borderRadius: theme.borderRadius(4),
-    border: `1px solid ${
-      $disabled
+const SearchBarContainer = applyCustomStyles(
+  styled.div<
+    StyledComponentsPrefix<{ isFocused?: boolean; disabled?: boolean; width?: string | number; hideButton?: boolean }>
+  >(({ theme, $isFocused, $disabled, $width, $hideButton }) => {
+    const isLight = theme.mode === 'light';
+    return {
+      display: 'flex',
+      alignItems: 'center',
+      width: $width,
+      backgroundColor: $disabled
         ? isLight
-          ? theme.colors.neutral[200]
-          : theme.colors.neutral[400]
+          ? theme.colors.neutral[100]
+          : theme.colors.neutral[300]
         : isLight
-        ? theme.colors.neutral[300]
-        : theme.colors.neutral[600]
-    }`,
+        ? theme.colors.neutral.white
+        : theme.colors.neutral[300],
+      padding: $hideButton
+        ? `${theme.spacing(1.5)}px ${theme.spacing(1.5)}px ${theme.spacing(1.5)}px ${theme.spacing(0.5)}px`
+        : `${theme.spacing(0.625)}px`,
+      borderRadius: theme.borderRadius(4),
+      border: `1px solid ${
+        $disabled
+          ? isLight
+            ? theme.colors.neutral[200]
+            : theme.colors.neutral[400]
+          : isLight
+          ? theme.colors.neutral[300]
+          : theme.colors.neutral[600]
+      }`,
 
-    ...(!$disabled &&
-      !$isFocused && {
-      '&:hover': {
-        borderColor: isLight ? theme.colors.neutral[500] : theme.colors.neutral[800],
-      },
-    }),
+      ...(!$disabled &&
+        !$isFocused && {
+        '&:hover': {
+          borderColor: isLight ? theme.colors.neutral[500] : theme.colors.neutral[800],
+        },
+      }),
 
-    ...($isFocused &&
-      !$disabled && {
-      boxShadow: getFocusRingBoxShadow(theme),
-      borderColor: theme.colors.primary.default,
-    }),
-  };
-});
+      ...($isFocused &&
+        !$disabled && {
+        boxShadow: getFocusRingBoxShadow(theme),
+        borderColor: theme.colors.primary.default,
+      }),
+    };
+  }),
+);
 
 const SearchInput = Input;
 
-const SearchButton = styled(Button)(({ theme }: StyledProps<SearchBarProps>) => {
+const SearchButton = styled(Button)(({ theme }) => {
   const isLight = theme.mode === 'light';
   return {
     '&:focus': {

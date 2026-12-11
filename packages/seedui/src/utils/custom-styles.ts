@@ -1,7 +1,6 @@
-import styled from 'styled-components';
+import styled, { IStyledComponent } from 'styled-components';
 
-import { StyledComponent, StyledProps } from '../types/internal';
-import { Theme } from '../types';
+import { InternalProps } from '../types/internal';
 
 const remove$ = (property: string, value: unknown): { [key: string]: unknown } => {
   if (property[0] === '$') {
@@ -22,14 +21,14 @@ const cleanSCProps = (obj: { [key: string]: unknown }): { [key: string]: unknown
   return result;
 };
 
-export const applyCustomStyles = <T>(base: StyledComponent<T>): StyledComponent<T> => {
-  return styled(base)((styledProps: StyledProps<T>) => ({
+export const applyCustomStyles = <T extends object>(base: IStyledComponent<'web', T>) => {
+  return styled(base)<InternalProps>((styledProps) => ({
     ...styledProps?.$customizations?.styles,
-    ...styledProps?.$customizations?.conditionalStyles?.reduce((acc, { styles, condition }) => {
+    ...styledProps?.$customizations?.conditionalStyles?.reduce((acc, entry) => {
       const { theme, ...prefixedProps } = styledProps;
 
-      if ((condition as (props: T, theme: Theme) => boolean)(cleanSCProps(prefixedProps) as T, theme) === true) {
-        return { ...acc, ...styles };
+      if (entry.condition(cleanSCProps(prefixedProps), theme) === true) {
+        return { ...acc, ...entry.styles };
       }
       return acc;
     }, {}),

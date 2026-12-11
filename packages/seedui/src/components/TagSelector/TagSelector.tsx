@@ -4,10 +4,11 @@ import styled from 'styled-components';
 import { getDefaultProps } from '../../utils/props';
 import { getFocusRingBoxShadow } from '../../utils/focus-ring';
 import { joinClasses } from '../../utils/classes';
+import { applyCustomStyles } from '../../utils/custom-styles';
 import { SeedContext } from '../ThemeProvider/context';
 import { SeedContextType } from '../../types';
 import { Input } from '../Input';
-import { StyledComponentsPrefix, InternalProps, StyledProps } from '../../types/internal';
+import { StyledComponentsPrefix, InternalProps } from '../../types/internal';
 import { Button } from '../Button';
 import { Text, TextPropsAndAttributes } from '../Text';
 import { Tag } from '../Tag';
@@ -74,11 +75,13 @@ const defaultProps: TagSelectorProps = {
   },
 };
 
-const TagSelectorContainer = styled.div<StyledComponentsPrefix<Record<string, never>>>(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(0.25),
-}));
+const TagSelectorContainer = applyCustomStyles(
+  styled.div(({ theme }) => ({
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(0.25),
+  })),
+);
 
 const InputContainer = styled.div<StyledComponentsPrefix<{ isFocused?: boolean; disabled?: boolean }>>(({ theme, $isFocused, $disabled }) => {
   const isLight = theme.mode === 'light';
@@ -130,7 +133,7 @@ const TagsContainer = styled.div(({ theme }) => ({
   marginTop: theme.spacing(0.75),
 }));
 
-const AddButton = styled(Button)(({ theme }: StyledProps<TagSelectorProps>) => {
+const AddButton = styled(Button)(({ theme }) => {
   const isLight = theme.mode === 'light';
   return {
     flexShrink: 0,

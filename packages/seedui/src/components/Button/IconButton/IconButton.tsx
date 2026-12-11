@@ -19,7 +19,7 @@ import {
   customStylesBuilder,
   isPresetColor,
 } from '../_common';
-import { InternalProps, StyledProps } from '../../../types/internal';
+import { InternalProps } from '../../../types/internal';
 import { getDefaultProps } from '../../../utils/props';
 import { SeedContextType } from '../../../types';
 
@@ -39,7 +39,7 @@ const mapSizeToAttributes: Record<ButtonSizes, { iconSize: number }> = {
   lg: { iconSize: 24 },
 };
 
-const IconButtonBase = styled(ButtonCommon)((props: StyledProps<Required<Omit<IconButtonProps, 'iconSize'>> & { $iconSize?: number }>) => {
+const IconButtonBase = styled(ButtonCommon)<{ size: ButtonSizes; $iconSize?: number }>((props) => {
   const theme = props.theme;
   const size = props.size;
   const iconSize = props.$iconSize ?? mapSizeToAttributes[size].iconSize;

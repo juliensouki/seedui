@@ -22,7 +22,7 @@ import {
   customStylesBuilder,
   isPresetColor,
 } from '../_common';
-import { InternalProps, StyledProps } from '../../../types/internal';
+import { InternalProps } from '../../../types/internal';
 import { getDefaultProps } from '../../../utils/props';
 import { SeedContext } from '../../ThemeProvider/context';
 import { Loader } from '../../_internal/Loader/Loader';
@@ -61,7 +61,7 @@ const getButtonStyles = (
   },
 });
 
-export const ButtonBase = styled(ButtonCommon)((props: StyledProps<Required<ButtonProps>>) => {
+export const ButtonBase = styled(ButtonCommon)<{ size: ButtonSizes }>((props) => {
   const size = props.size;
   const { fontSize, lineHeight, borderRadius, padding } = getButtonStyles(props.theme)[size];
 

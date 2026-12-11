@@ -132,13 +132,13 @@ export const Tag = forwardRef<HTMLDivElement, TagProps & InternalProps>(
 
     return (
       <TagDiv
+        {...rootHTMLAttributes}
         color={color}
         size={size}
         $removable={removable && !!onRemove}
         ref={forwardedRef}
         className={joinClasses('tag-root', className, rootHTMLAttributes?.className)}
         $customizations={customizations.components?.tag}
-        {...rootHTMLAttributes}
       >
         <TagText variant={size === 'sm' ? 'caption' : 'p'} size={size} {...textProps}>
           {children}

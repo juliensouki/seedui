@@ -35,7 +35,7 @@ const defaultProps: SkeletonProps = {
 };
 
 const SkeletonDiv = applyCustomStyles(
-  styled.div<StyledComponentsPrefix<Required<SkeletonProps>>>(
+  styled.div<StyledComponentsPrefix<Required<Omit<SkeletonProps, 'elementProps'>>>>(
     ({ theme, $variant, $width, $height, $animation }) => {
       const isLight = theme.mode === 'light';
       const bgColor = isLight ? theme.colors.neutral[300] : theme.colors.neutral[300];

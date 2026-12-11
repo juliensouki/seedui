@@ -64,7 +64,7 @@ const getToggleSizes = (): Record<ToggleSize, { width: number; height: number; t
 });
 
 const ToggleContainer = applyCustomStyles(
-  styled.div<StyledComponentsPrefix<Record<string, never>>>(() => ({
+  styled.div(() => ({
     display: 'inline-flex',
     alignItems: 'center',
     gap: 8,

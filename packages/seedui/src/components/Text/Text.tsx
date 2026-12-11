@@ -75,16 +75,18 @@ const TextFactory = (variant: TextVariants) => {
   );
 };
 
-const mapVariantToElement: Record<TextVariants, ReturnType<typeof TextFactory>> = {
-  h1: applyCustomStyles(TextFactory('h1')),
-  h2: applyCustomStyles(TextFactory('h2')),
-  h3: applyCustomStyles(TextFactory('h3')),
-  h4: applyCustomStyles(TextFactory('h4')),
-  h5: applyCustomStyles(TextFactory('h5')),
-  h6: applyCustomStyles(TextFactory('h6')),
-  p: applyCustomStyles(TextFactory('p')),
-  caption: applyCustomStyles(TextFactory('caption')),
-  small: applyCustomStyles(TextFactory('small')),
+const CustomizableTextFactory = (variant: TextVariants) => applyCustomStyles(TextFactory(variant));
+
+const mapVariantToElement: Record<TextVariants, ReturnType<typeof CustomizableTextFactory>> = {
+  h1: CustomizableTextFactory('h1'),
+  h2: CustomizableTextFactory('h2'),
+  h3: CustomizableTextFactory('h3'),
+  h4: CustomizableTextFactory('h4'),
+  h5: CustomizableTextFactory('h5'),
+  h6: CustomizableTextFactory('h6'),
+  p: CustomizableTextFactory('p'),
+  caption: CustomizableTextFactory('caption'),
+  small: CustomizableTextFactory('small'),
 };
 
 /** Renders themed text — headings, body, captions — with consistent typography from the design system. */
