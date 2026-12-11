@@ -1,3 +1,16 @@
+import type { ReactElement, ReactNode } from 'react';
+
+export interface SelectOption {
+  value: string | null;
+  label: string | ReactNode;
+  icon?: ReactElement;
+}
+
+export interface SelectOptionGroup {
+  label: string | ReactNode;
+  options: SelectOption[];
+}
+
 export type SelectActiveItemStyle = Partial<{
   color: string;
   backgroundColor: string;
@@ -11,3 +24,5 @@ export const optionIconStyles = {
   marginRight: 8,
   objectFit: 'cover' as const,
 };
+
+export const isOptionGroup = (item: SelectOption | SelectOptionGroup): item is SelectOptionGroup => 'options' in item;

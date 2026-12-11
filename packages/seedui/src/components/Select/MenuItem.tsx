@@ -1,4 +1,4 @@
-import { cloneElement, FunctionComponent, HTMLAttributes, useId, useContext, ReactElement, ReactNode } from 'react';
+import { cloneElement, FunctionComponent, HTMLAttributes, useId, useContext } from 'react';
 import styled from 'styled-components';
 
 import { SeedContext } from '../ThemeProvider/context';
@@ -6,13 +6,7 @@ import { applyCustomStyles } from '../../utils/custom-styles';
 import { joinClasses } from '../../utils/classes';
 import { SeedContextType } from '../../types';
 import { Text } from '../Text';
-import { optionIconStyles, SelectActiveItemStyle } from './shared';
-
-export interface SelectOption {
-  value: string | null;
-  label: string | ReactNode;
-  icon?: ReactElement;
-}
+import { optionIconStyles, SelectActiveItemStyle, SelectOption } from './shared';
 
 export interface MenuItemProps {
   option: SelectOption;
