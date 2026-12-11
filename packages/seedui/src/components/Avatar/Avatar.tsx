@@ -126,12 +126,12 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps & InternalProps>(
 
     return (
       <AvatarRoot
+        {...rootHTMLAttributes}
         size={size}
         color={color}
         ref={forwardedRef}
         className={joinClasses('avatar-root', className, rootHTMLAttributes?.className)}
         $customizations={customizations.components?.avatar}
-        {...rootHTMLAttributes}
       >
         {src ? (
           <AvatarImage src={src} alt={alt ?? name ?? 'avatar'} className={joinClasses('avatar-image', imageHTMLAttributes?.className)} {...imageHTMLAttributes} />

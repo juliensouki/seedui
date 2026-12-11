@@ -31,7 +31,7 @@ export type CustomComponentConfiguration<T> = {
   styles?: CSSObject;
   conditionalStyles?: {
     styles: CSSObject;
-    condition: (props: T, theme: Theme) => boolean;
+    condition(props: T, theme: Theme): boolean;
   }[];
 };
 

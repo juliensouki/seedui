@@ -3,9 +3,10 @@ import styled from 'styled-components';
 
 import { getDefaultProps } from '../../utils/props';
 import { joinClasses } from '../../utils/classes';
+import { applyCustomStyles } from '../../utils/custom-styles';
 import { SeedContext } from '../ThemeProvider/context';
 import { SeedContextType } from '../../types';
-import { StyledComponentsPrefix, InternalProps, StyledProps } from '../../types/internal';
+import { StyledComponentsPrefix, InternalProps } from '../../types/internal';
 import { Text } from '../Text';
 
 /** A horizontal step indicator showing progress through a multi-step flow. */
@@ -36,20 +37,22 @@ const defaultProps: StepperProps = {
   },
 };
 
-const StepperContainer = styled.div(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: theme.spacing(1),
-  width: '100%',
-  maxWidth: '100%',
-  boxSizing: 'border-box',
-  [`@media only screen and (max-width: ${theme.breakpoints[theme.breakpoints.mobile]}px)`]: {
-    gap: theme.spacing(0.5),
-  },
-}));
+const StepperContainer = applyCustomStyles(
+  styled.div(({ theme }) => ({
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing(1),
+    width: '100%',
+    maxWidth: '100%',
+    boxSizing: 'border-box',
+    [`@media only screen and (max-width: ${theme.breakpoints[theme.breakpoints.mobile]}px)`]: {
+      gap: theme.spacing(0.5),
+    },
+  })),
+);
 
-const StepWrapper = styled.div<StyledComponentsPrefix<{ isActive: boolean }>>(({ theme }) => {
+const StepWrapper = styled.div(({ theme }) => {
   return {
     display: 'flex',
     flexDirection: 'row',
@@ -78,7 +81,7 @@ const StepCircle = styled.div<StyledComponentsPrefix<{ isActive: boolean }>>(({ 
   };
 });
 
-const StepLabel = styled(Text)(({ theme, $isActive }: StyledProps<{ $isActive: boolean }>) => {
+const StepLabel = styled(Text)<{ $isActive: boolean }>(({ theme, $isActive }) => {
   const isLight = theme.mode === 'light';
   return {
     color: $isActive
@@ -111,7 +114,7 @@ const CheckIconStyled = styled.svg(({ theme }) => ({
   },
 }));
 
-const StepNumberText = styled(Text)(({ theme }: StyledProps<StepperProps>) => ({
+const StepNumberText = styled(Text)(({ theme }) => ({
   fontSize: theme.typography.small.fontSize,
   color: 'inherit',
 }));

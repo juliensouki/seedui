@@ -467,7 +467,6 @@ export const Select = forwardRef<HTMLDivElement, SelectProps & InternalProps>(
               ref={menuRef}
               style={{ visibility: 'hidden', ...menuHTMLAttributes?.style }}
               $menuHeight={menuHeight}
-              $customizations={customizations.components?.select}
               className={joinClasses('select-menu', menuHTMLAttributes?.className)}
             >
               {options.length === 0 ? (

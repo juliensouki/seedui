@@ -12,7 +12,7 @@ import styled from 'styled-components';
 
 import { TextPropsAndAttributes } from '../Text';
 import { ContainerWithLabel } from '../_internal/ContainerWithLabel';
-import { InternalProps, StyledComponentsPrefix, StyledProps } from '../../types/internal';
+import { InternalProps, StyledComponentsPrefix } from '../../types/internal';
 import { joinClasses } from '../../utils/classes';
 import { applyCustomStyles } from '../../utils/custom-styles';
 import { getFocusRingBoxShadow } from '../../utils/focus-ring';
@@ -135,9 +135,7 @@ const ValidationIcon = styled.div(({ theme }) => ({
 }));
 
 const InputElement = applyCustomStyles(
-  styled.input<
-    StyledComponentsPrefix<Required<InputProps & { iconPlacement: InputIconPlacement; isValidated: boolean }>>
-  >(({ theme, $iconPlacement, $isValidated }) => {
+  styled.input<StyledComponentsPrefix<{ iconPlacement?: InputIconPlacement; isValidated: boolean }>>(({ theme, $iconPlacement, $isValidated }) => {
     const isLight = theme.mode === 'light';
     const rightPadding = $isValidated ? theme.spacing(4) : theme.spacing(1.5);
 
@@ -202,7 +200,7 @@ const InputElement = applyCustomStyles(
   }),
 );
 
-const InputContainer = styled.div<StyledComponentsPrefix<StyledProps<{ iconPlacement: InputIconPlacement }>>>(
+const InputContainer = styled.div<StyledComponentsPrefix<{ iconPlacement: InputIconPlacement }>>(
   ({ theme, $iconPlacement }) => ({
     position: 'relative',
     display: 'flex',
